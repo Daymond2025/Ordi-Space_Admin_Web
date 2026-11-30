@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
-import { permissionNotifications, sAbonnerAuxPush } from "@/lib/push";
+import { estIphoneNonInstalle, permissionNotifications, sAbonnerAuxPush, testerNotifications } from "@/lib/push";
 
 /**
  * Notifications « persistantes avec sonnerie » (même module dans les apps
@@ -73,6 +73,7 @@ export function NotificationsProvider({
   // Lus côté navigateur uniquement (rendu serveur : rien à afficher).
   const permissionNavigateur = useSyncExternalStore(sAbonnerAucun, permissionNotifications, () => "non-supporte" as const);
   const rappelMasqueStocke = useSyncExternalStore(sAbonnerAucun, lireRappelMasque, () => true);
+  const iphoneNonInstalle = useSyncExternalStore(sAbonnerAucun, estIphoneNonInstalle, () => false);
   const [permissionForcee, setPermission] = useState<ReturnType<typeof permissionNotifications> | null>(null);
   const [rappelMasqueForce, setRappelMasque] = useState(false);
   const permission = permissionForcee ?? permissionNavigateur;
@@ -274,14 +275,16 @@ export function NotificationsProvider({
         </div>
       ) : null}
 
-      {token && permission === "default" && !rappelMasque && !surEcranAuth ? (
+      {token && !rappelMasque && !surEcranAuth && situationTelephone(permission, iphoneNonInstalle) !== "ok" ? (
         <div className="fixed inset-x-0 bottom-24 z-[90] mx-auto w-full max-w-xl px-3">
           <div className="flex items-center gap-3 rounded-2xl bg-slate-900 p-3 text-white shadow-xl">
             <IconeCloche className="h-5 w-5 shrink-0 text-amber-300" />
-            <p className="flex-1 text-xs leading-snug">Activez les notifications et la sonnerie pour ne manquer aucune alerte.</p>
-            <button type="button" onClick={activer} className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-900">
-              Activer
-            </button>
+            <p className="flex-1 text-xs leading-snug">{MESSAGE_SITUATION[situationTelephone(permission, iphoneNonInstalle) as Exclude<SituationTelephone, "ok">]}</p>
+            {situationTelephone(permission, iphoneNonInstalle) === "a-activer" ? (
+              <button type="button" onClick={activer} className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-900">
+                Activer
+              </button>
+            ) : null}
             <button type="button" onClick={masquerRappel} aria-label="Plus tard" className="px-1 text-lg leading-none text-white/70">
               ×
             </button>
@@ -291,6 +294,24 @@ export function NotificationsProvider({
     </NotificationsContext.Provider>
   );
 }
+
+type SituationTelephone = "ok" | "a-activer" | "bloque" | "iphone";
+
+/** Ce qui empêche (ou non) ce téléphone de recevoir appels et notifications app fermée. */
+function situationTelephone(permission: NotificationPermission | "non-supporte", iphoneNonInstalle: boolean): SituationTelephone {
+  if (iphoneNonInstalle) return "iphone";
+  if (permission === "default") return "a-activer";
+  if (permission === "denied") return "bloque";
+  return "ok";
+}
+
+const MESSAGE_SITUATION: Record<Exclude<SituationTelephone, "ok">, string> = {
+  "a-activer": "Activez les notifications pour recevoir les appels et les alertes même quand l'app est fermée.",
+  bloque:
+    "Notifications bloquées sur ce téléphone : autorisez-les dans les réglages du navigateur (Paramètres du site → Notifications) pour recevoir les appels.",
+  iphone:
+    "Sur iPhone, installez l'app pour recevoir appels et notifications : touchez Partager puis « Sur l'écran d'accueil », et ouvrez-la depuis l'icône.",
+};
 
 function sAbonnerAucun(): () => void {
   return () => {};
@@ -338,6 +359,91 @@ function IconeCloche(props: { className?: string }) {
   );
 }
 
+/**
+ * État des notifications sur CE téléphone (haut de la page Notifications) :
+ * autorisation, installation sur iPhone, et envoi d'une notification de test
+ * pour vérifier qu'appels et alertes arrivent bien quand l'app est fermée.
+ */
+export function EtatNotificationsTelephone() {
+  const { token } = useAuth();
+  const permissionNavigateur = useSyncExternalStore(sAbonnerAucun, permissionNotifications, () => "non-supporte" as const);
+  const iphoneNonInstalle = useSyncExternalStore(sAbonnerAucun, estIphoneNonInstalle, () => false);
+  const [permissionForcee, setPermission] = useState<ReturnType<typeof permissionNotifications> | null>(null);
+  const [resultat, setResultat] = useState<{ ok: boolean; texte: string } | null>(null);
+  const [enCours, setEnCours] = useState(false);
+  const permission = permissionForcee ?? permissionNavigateur;
+  const situation = situationTelephone(permission, iphoneNonInstalle);
+
+  async function activer() {
+    if (!token) return;
+    setPermission(await sAbonnerAuxPush(token, true));
+  }
+
+  async function tester() {
+    if (!token || enCours) return;
+    setEnCours(true);
+    setResultat(null);
+    try {
+      const r = await testerNotifications(token);
+      if (!r.serveur_configure) {
+        setResultat({ ok: false, texte: "Le serveur n'est pas encore configuré pour les notifications (clés VAPID). Prévenez l'administrateur." });
+      } else if (r.abonnements === 0) {
+        setResultat({ ok: false, texte: "Ce téléphone n'est pas encore abonné : autorisez les notifications puis réessayez." });
+      } else if (r.envoyes === 0) {
+        setResultat({ ok: false, texte: "Envoi impossible pour le moment. Réessayez dans un instant." });
+      } else {
+        setResultat({ ok: true, texte: "Notification de test envoyée ✓ Fermez l'app : elle doit s'afficher dans quelques secondes." });
+      }
+    } catch {
+      setResultat({ ok: false, texte: "Test impossible. Vérifiez votre connexion." });
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  if (permission === "non-supporte" && !iphoneNonInstalle) return null;
+
+  return (
+    <div className={`rounded-2xl p-4 ${situation === "ok" ? "bg-emerald-50" : "bg-amber-50"}`}>
+      <div className="flex items-start gap-3">
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${situation === "ok" ? "bg-emerald-500" : "bg-amber-500"}`}>
+          <IconeCloche className="h-4.5 w-4.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-slate-900">
+            {situation === "ok" ? "Appels et notifications activés sur ce téléphone" : "Appels et notifications à activer"}
+          </p>
+          <p className="mt-0.5 text-xs leading-snug text-slate-600">
+            {situation === "ok" ? "Vous les recevez même quand l'app est fermée." : MESSAGE_SITUATION[situation]}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {situation === "a-activer" ? (
+          <button type="button" onClick={activer} className="rounded-full bg-[#1d63e0] px-4 py-2 text-xs font-bold text-white">
+            Activer
+          </button>
+        ) : null}
+        {situation === "ok" ? (
+          <button
+            type="button"
+            onClick={tester}
+            disabled={enCours}
+            className="rounded-full bg-white px-4 py-2 text-xs font-bold text-slate-900 shadow-sm disabled:opacity-60"
+          >
+            {enCours ? "Envoi…" : "Tester"}
+          </button>
+        ) : null}
+      </div>
+      {resultat ? (
+        <p className={`mt-2 text-xs font-semibold ${resultat.ok ? "text-emerald-700" : "text-rose-600"}`} role="status">
+          {resultat.texte}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** Liste complète (page /notifications), rechargée à chaque nouvelle notification. */
 export function ListeNotifications() {
   const { token } = useAuth();
@@ -370,6 +476,7 @@ export function ListeNotifications() {
 
   return (
     <div className="flex flex-col gap-3">
+      <EtatNotificationsTelephone />
       {nonLues > 0 ? (
         <button type="button" onClick={toutLire} className="self-end text-xs font-semibold text-[#1d63e0]">
           Tout marquer comme lu

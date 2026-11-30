@@ -34,11 +34,18 @@ export async function sAbonnerAuxPush(token: string, demander = false): Promise<
     const { cle_publique } = await apiFetch<{ cle_publique: string }>("/push/cle-publique", { token });
     if (!cle_publique) return permission;
 
+    const cle = urlBase64VersUint8Array(cle_publique);
     let abonnement = await registration.pushManager.getSubscription();
+    // Abonnement créé avec d'anciennes clés VAPID (clés du serveur changées) :
+    // il ne recevrait plus rien — on le remplace.
+    if (abonnement && !memeCle(abonnement.options.applicationServerKey, cle)) {
+      await abonnement.unsubscribe().catch(() => {});
+      abonnement = null;
+    }
     if (!abonnement) {
       abonnement = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64VersUint8Array(cle_publique) as BufferSource,
+        applicationServerKey: cle as BufferSource,
       });
     }
 
@@ -52,4 +59,29 @@ export async function sAbonnerAuxPush(token: string, demander = false): Promise<
   } catch {
     return permissionNotifications();
   }
+}
+
+function memeCle(actuelle: ArrayBuffer | null, attendue: Uint8Array): boolean {
+  if (!actuelle) return false;
+  const octets = new Uint8Array(actuelle);
+  return octets.length === attendue.length && octets.every((o, i) => o === attendue[i]);
+}
+
+/**
+ * iPhone/iPad dans Safari, app pas installée sur l'écran d'accueil : Apple
+ * n'y autorise AUCUNE notification push (ni appel) — il faut l'installer.
+ */
+export function estIphoneNonInstalle(): boolean {
+  if (typeof window === "undefined") return false;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const installe = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return ios && !installe;
+}
+
+export type ResultatTestPush = { serveur_configure: boolean; abonnements: number; envoyes: number };
+
+/** Envoie une notification de test à ce compte (POST /moi/push/test) après avoir (ré)abonné ce téléphone. */
+export async function testerNotifications(token: string): Promise<ResultatTestPush> {
+  await sAbonnerAuxPush(token);
+  return apiFetch<ResultatTestPush>("/moi/push/test", { method: "POST", token });
 }
