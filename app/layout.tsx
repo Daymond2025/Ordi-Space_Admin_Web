@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Roboto } from "next/font/google";
+import localFont from "next/font/local";
 import { AuthProvider } from "@/context/AuthContext";
 import { EnregistrementServiceWorker } from "@/components/EnregistrementServiceWorker";
 import { NotificationsAdmin } from "@/components/notifications/NotificationsAdmin";
@@ -8,15 +8,25 @@ import { SuiviNavigation } from "@/lib/navigation";
 
 // Police par défaut de toutes les plateformes OrdiSpace (Admin/Fournisseur/
 // Coordinateur/Livreur/Client) : Roboto, repli Arial puis sans-serif.
-const roboto = Roboto({
+const roboto = localFont({
   variable: "--font-roboto",
-  subsets: ["latin"],
-  weight: ["400", "500", "700", "900"],
+  src: [
+    { path: "./fonts/roboto-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/roboto-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/roboto-latin-700-normal.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/roboto-latin-900-normal.woff2", weight: "900", style: "normal" },
+  ],
+  display: "swap",
+  fallback: ["Arial", "sans-serif"],
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  src: [
+    { path: "./fonts/geist-mono-latin-wght-normal.woff2", weight: "100 900", style: "normal" },
+  ],
+  display: "swap",
+  fallback: ["ui-monospace", "monospace"],
 });
 
 export const metadata: Metadata = {
