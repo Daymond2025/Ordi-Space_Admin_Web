@@ -217,6 +217,14 @@ export default function ListeClientsPage() {
           </button>
           <button
             type="button"
+            onClick={() => router.push("/clients/import")}
+            className="flex h-10 items-center gap-1.5 rounded-full border border-brand-line px-4 text-sm font-semibold text-brand-ink"
+          >
+            <DownloadIcon className="h-4 w-4 rotate-180" />
+            Importer
+          </button>
+          <button
+            type="button"
             onClick={exporter}
             disabled={exportEnCours || !clients?.length}
             className="flex h-10 items-center gap-1.5 rounded-full border border-brand-line px-4 text-sm font-semibold text-brand-ink disabled:opacity-50"

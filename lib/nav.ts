@@ -68,6 +68,7 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
         label: "Gestion clients",
         elements: [
           { label: "Liste des clients", href: "/clients/liste" },
+          { label: "Importer des clients", href: "/clients/import" },
           { label: "Consultation", href: "/clients/consultation" },
           { label: "Fidélité", href: "/clients/fidelite" },
           { label: "Réclamations", href: "/clients/reclamations" },
