@@ -12,6 +12,7 @@ import {
   MaintenanceServiceIcon,
   OperationsIcon,
   RecruteursIcon,
+  RevendeursIcon,
   ReportsIcon,
 } from "@/components/icons";
 
@@ -32,6 +33,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/commerciaux", label: "Commerciaux", icon: CommerciauxIcon, espace: "commerciaux" },
   { href: "/fournisseurs", label: "Fournisseurs", icon: FournisseursIcon, espace: "fournisseurs" },
   { href: "/livreurs", label: "Livreurs", icon: LivreursIcon, espace: "livreurs" },
+  { href: "/revendeurs", label: "Revendeurs", icon: RevendeursIcon, espace: "revendeurs" },
   { href: "/recruteurs", label: "Recruteurs", icon: RecruteursIcon, espace: "recruteurs" },
   { href: "/maintenance", label: "Maintenance", icon: MaintenanceServiceIcon, espace: "maintenance" },
   { href: "/coordinateurs", label: "Coordinateurs", icon: CoordinateursIcon, espace: "coordinateurs" },
@@ -152,6 +154,17 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
       },
     ],
   },
+  "/revendeurs": {
+    titre: "Revendeurs",
+    rechercheLabel: "Recherche revendeurs",
+    racine: { label: "Comptes revendeurs", href: "/revendeurs" },
+    groupes: [
+      {
+        label: "Paiements",
+        elements: [{ label: "Retraits", href: "/revendeurs/retraits" }],
+      },
+    ],
+  },
   // Recruteurs & QR Commerces (espace qr-commerces repris de l'admin Daymond).
   "/recruteurs": {
     titre: "Recruteurs & QR",
@@ -161,7 +174,8 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
       {
         label: "Terrain",
         elements: [
-          { label: "Recruteurs & retraits", href: "/recruteurs/agents" },
+          { label: "Comptes recruteurs", href: "/recruteurs/comptes" },
+          { label: "Activité & retraits", href: "/recruteurs/agents" },
           { label: "Commerces", href: "/recruteurs/commerces" },
         ],
       },

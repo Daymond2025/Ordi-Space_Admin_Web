@@ -28,9 +28,11 @@ const LIBELLE_ROLE: Record<Role, string> = {
   livreur: "livreur",
   commercial: "commercial",
   technicien_maintenance: "technicien",
+  revendeur: "revendeur",
+  recruteur: "recruteur",
 };
 
-type Role = "coordinateur" | "fournisseur" | "livreur" | "commercial" | "technicien_maintenance";
+type Role = "coordinateur" | "fournisseur" | "livreur" | "commercial" | "technicien_maintenance" | "revendeur" | "recruteur";
 
 /**
  * Création manuelle d'un Coordinateur/Fournisseur/Livreur/Commercial/
@@ -67,6 +69,7 @@ export function ModaleProvisionnerUtilisateur({
   const [zoneCouverture, setZoneCouverture] = useState("");
   const [localisation, setLocalisation] = useState("");
   const [specialite, setSpecialite] = useState("");
+  const [ville, setVille] = useState("");
   const [categorie, setCategorie] = useState<CategorieCommercial | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [apercuPhoto, setApercuPhoto] = useState<string | null>(null);
@@ -77,7 +80,8 @@ export function ModaleProvisionnerUtilisateur({
   // Technicien et Commercial : connexion par téléphone+OTP uniquement, ni
   // e-mail ni mot de passe — téléphone exigé à la place.
   const estTechnicien = role === "technicien_maintenance";
-  const parTelephone = estTechnicien || role === "commercial";
+  // Revendeur et Recruteur aussi : ils se connectent avec leur numéro WhatsApp + code.
+  const parTelephone = estTechnicien || role === "commercial" || role === "revendeur" || role === "recruteur";
   const pretAEnvoyer = Boolean(
     nom.trim() &&
       (parTelephone ? telephone.trim() : email.trim() && motDePasse.trim()) &&
@@ -113,6 +117,7 @@ export function ModaleProvisionnerUtilisateur({
           ? { categorie_commercial: categorie, nom_entreprise: nomEntreprise || null, localisation: localisation || null }
           : {}),
         ...(estTechnicien ? { specialite } : {}),
+        ...(role === "recruteur" ? { ville: ville || null } : {}),
       };
 
       let body: unknown = champs;
@@ -202,6 +207,10 @@ export function ModaleProvisionnerUtilisateur({
 
           {estTechnicien ? (
             <input value={specialite} onChange={(e) => setSpecialite(e.target.value)} placeholder="Spécialité (ex. Matériel, Réseau…)" className={CHAMP} />
+          ) : null}
+
+          {role === "recruteur" ? (
+            <input value={ville} onChange={(e) => setVille(e.target.value)} placeholder="Ville d'activité (optionnel)" className={CHAMP} />
           ) : null}
 
           {role === "fournisseur" ? (
