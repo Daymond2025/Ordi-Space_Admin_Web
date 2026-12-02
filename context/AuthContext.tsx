@@ -20,7 +20,7 @@ export type Utilisateur = {
 // restreint — cf. ESPACES_ADMIN côté backend (app/Helpers/const.php).
 export const ESPACES_ADMIN = [
   "operations", "commandes", "clients", "commerciaux", "fournisseurs",
-  "livreurs", "maintenance", "coordinateurs", "finance", "reports",
+  "livreurs", "maintenance", "coordinateurs", "finance", "reports", "recruteurs",
 ] as const;
 
 export type EspaceAdmin = (typeof ESPACES_ADMIN)[number];
