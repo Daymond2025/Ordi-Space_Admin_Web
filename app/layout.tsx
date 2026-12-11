@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { AuthProvider } from "@/context/AuthContext";
 import { EnregistrementServiceWorker } from "@/components/EnregistrementServiceWorker";
+import { InviteInstallation } from "@/components/InviteInstallation";
 import { NotificationsAdmin } from "@/components/notifications/NotificationsAdmin";
 import "./globals.css";
 import { SuiviNavigation } from "@/lib/navigation";
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col bg-background text-brand-ink">
         <SuiviNavigation />
         <EnregistrementServiceWorker />
+        <InviteInstallation nom="Ordi'Space Admin" icone="/icons/icon-192.png" couleur="#1d63e0" />
         <AuthProvider>
           <NotificationsAdmin>{children}</NotificationsAdmin>
         </AuthProvider>
