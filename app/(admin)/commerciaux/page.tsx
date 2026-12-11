@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
 import { formaterPrix, type TableauDeBordCommerciaux } from "@/lib/types";
 import { BagIcon, CashIcon, CheckIcon, ClockIcon, CommerciauxIcon, PlusIcon, XIcon } from "@/components/icons";
+import { SectionCommissions, SectionPresence } from "@/components/commerciaux/SectionsTableauDeBord";
 
 const THEMES_KPI = {
   bleu: { carte: "border-blue-100 bg-blue-50", icone: "bg-blue-100 text-[color:var(--brand-blue-end)]", texte: "text-[color:var(--brand-blue-end)]" },
@@ -118,6 +119,12 @@ export default function CommerciauxTableauDeBordPage() {
 
   useEffect(charger, [charger]);
 
+  // Présence des commerciaux : tableau de bord rafraîchi toutes les 30 s.
+  useEffect(() => {
+    const id = setInterval(charger, 30_000);
+    return () => clearInterval(id);
+  }, [charger]);
+
   if (erreur) {
     return (
       <div className="flex flex-col items-center gap-3 py-10 text-center">
@@ -165,6 +172,10 @@ export default function CommerciauxTableauDeBordPage() {
         />
         <CarteKpi label="Nouveaux (7j)" valeur={String(commerciaux.nouveaux_7j)} icone={PlusIcon} theme="bleu" />
       </div>
+
+      {donnees.presence ? <SectionPresence presence={donnees.presence} /> : null}
+
+      {token ? <SectionCommissions token={token} /> : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <CarteSection

@@ -9,11 +9,13 @@ import { formaterPrix, LIBELLE_CATEGORIE_COMMERCIAL, type CommercialAdmin } from
 import { CommerciauxIcon, PlusIcon, SearchIcon } from "@/components/icons";
 import { PageHero } from "@/components/PageHero";
 import { ModaleProvisionnerUtilisateur } from "@/components/ModaleProvisionnerUtilisateur";
+import { BadgePresence, PointPresence } from "@/components/BadgePresence";
 
 const ONGLETS = [
   { id: "tous", label: "Tous" },
-  { id: "actif", label: "Actifs" },
-  { id: "inactif", label: "Inactifs" },
+  { id: "en_ligne", label: "En ligne" },
+  { id: "actif", label: "Comptes actifs" },
+  { id: "inactif", label: "Comptes suspendus" },
 ] as const;
 
 /**
@@ -43,10 +45,17 @@ export default function CommerciauxListePage() {
 
   useEffect(charger, [charger]);
 
+  // Présence : rafraîchie toutes les 30 s tant que la page est ouverte.
+  useEffect(() => {
+    const id = setInterval(charger, 30_000);
+    return () => clearInterval(id);
+  }, [charger]);
+
   const listeFiltree = useMemo(() => {
     if (!commerciaux) return null;
     const terme = recherche.trim().toLowerCase();
     return commerciaux.filter((c) => {
+      if (onglet === "en_ligne" && !c.en_ligne) return false;
       if (onglet === "actif" && !c.actif) return false;
       if (onglet === "inactif" && c.actif) return false;
       if (!terme) return true;
@@ -55,6 +64,7 @@ export default function CommerciauxListePage() {
   }, [commerciaux, onglet, recherche]);
 
   const actifs = commerciaux?.filter((c) => c.actif).length ?? 0;
+  const enLigne = commerciaux?.filter((c) => c.en_ligne).length ?? 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -64,7 +74,8 @@ export default function CommerciauxListePage() {
         icone={CommerciauxIcon}
         stats={[
           { valeur: commerciaux?.length ?? "—", label: "Total" },
-          { valeur: actifs, label: "Actifs" },
+          { valeur: actifs, label: "Comptes actifs" },
+          { valeur: enLigne, label: "En ligne" },
         ]}
         action={
           <button
@@ -133,26 +144,32 @@ export default function CommerciauxListePage() {
               href={`/commerciaux/${commercial.user_id}`}
               className="flex flex-col gap-2 rounded-2xl border border-brand-line bg-white p-4"
             >
-              <div className="flex items-center justify-between">
-                <p className="truncate text-sm font-bold text-brand-ink">
-                  {commercial.prenom ? `${commercial.prenom} ` : ""}
-                  {commercial.nom}
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex min-w-0 items-center gap-2 truncate text-sm font-bold text-brand-ink">
+                  <PointPresence enLigne={Boolean(commercial.en_ligne)} />
+                  <span className="truncate">
+                    {commercial.prenom ? `${commercial.prenom} ` : ""}
+                    {commercial.nom}
+                  </span>
                 </p>
+                <BadgePresence enLigne={Boolean(commercial.en_ligne)} derniereActivite={commercial.derniere_activite} />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                    commercial.actif ? "bg-green-50 text-green-600" : "bg-gray-100 text-brand-muted"
+                  className={`w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    commercial.categorie_commercial === "independant" ? "bg-violet-50 text-violet-600" : "bg-blue-50 text-blue-600"
                   }`}
                 >
-                  {commercial.actif ? "Actif" : "Inactif"}
+                  {LIBELLE_CATEGORIE_COMMERCIAL[commercial.categorie_commercial] ?? "Commercial"}
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    commercial.actif ? "bg-green-50 text-green-600" : "bg-amber-50 text-amber-700"
+                  }`}
+                >
+                  {commercial.actif ? "Compte actif" : "Compte suspendu"}
                 </span>
               </div>
-              <span
-                className={`w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                  commercial.categorie_commercial === "independant" ? "bg-violet-50 text-violet-600" : "bg-blue-50 text-blue-600"
-                }`}
-              >
-                {LIBELLE_CATEGORIE_COMMERCIAL[commercial.categorie_commercial] ?? "Commercial"}
-              </span>
               <div className="flex items-center justify-between text-xs text-brand-muted">
                 <span>{commercial.commandes_total} commandes</span>
                 <span>{formaterPrix(commercial.commission_totale)} CFA</span>

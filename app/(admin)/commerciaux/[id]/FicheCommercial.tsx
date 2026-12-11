@@ -17,6 +17,7 @@ import {
   type UtilisateurAdmin,
 } from "@/lib/types";
 import { ChevronLeftIcon, CommerciauxIcon, MailIcon, PencilIcon, PhoneIcon, TrashIcon } from "@/components/icons";
+import { BadgePresence } from "@/components/BadgePresence";
 import { PageHero } from "@/components/PageHero";
 
 const CHAMP = "h-10 rounded-xl border border-brand-line px-3 text-sm";
@@ -187,6 +188,7 @@ export function FicheCommercial({ commercialId }: { commercialId: number }) {
               <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${STYLE_STATUT_COMPTE[utilisateur.statut_compte]}`}>
                 {LIBELLE_STATUT_COMPTE[utilisateur.statut_compte]}
               </span>
+              <BadgePresence enLigne={Boolean(detail.en_ligne)} derniereActivite={detail.derniere_activite} />
               <span
                 className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                   detail.categorie_commercial === "independant" ? "bg-violet-50 text-violet-600" : "bg-blue-50 text-blue-600"

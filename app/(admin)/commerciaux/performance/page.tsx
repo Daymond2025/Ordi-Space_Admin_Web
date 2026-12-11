@@ -20,6 +20,7 @@ import {
 import { AnneauScore, Avatar, BadgeStatut, BarreObjectif, couleurScore, Evolution, GraphiqueColonnes, Sparkline } from "@/components/performance/Visuels";
 import { ModaleObjectifCommercial, ModaleObjectifsDefaut } from "@/components/performance/ModalesObjectifs";
 import { DownloadIcon, PencilIcon, SearchIcon, TrendUpIcon } from "@/components/icons";
+import { PointPresence } from "@/components/BadgePresence";
 
 type CleTri =
   | "rang"
@@ -471,7 +472,14 @@ export default function PerformanceCommerciauxPage() {
                       </td>
                       <td className="px-3 py-3">
                         <Link href={`/commerciaux/${l.user_id}`} className="flex items-center gap-2.5">
-                          <Avatar ligne={l} taille={34} />
+                          <span className="relative" title={l.en_ligne ? "En ligne" : "Hors ligne"}>
+                            <Avatar ligne={l} taille={34} />
+                            {l.en_ligne ? (
+                              <span className="absolute -bottom-0.5 -right-0.5">
+                                <PointPresence enLigne taille={11} />
+                              </span>
+                            ) : null}
+                          </span>
                           <span className="min-w-0">
                             <span className="block truncate font-bold text-brand-ink hover:text-[color:var(--brand-blue-end)]">{nomCommercial(l)}</span>
                             <span className="mt-0.5 flex items-center gap-1.5">

@@ -399,6 +399,73 @@ export type TableauDeBordCommerciaux = {
   commissions: { total_credite: number; total_repris: number; total_retire: number; solde_total_portefeuilles: number };
   retraits: { par_statut: Record<StatutRetraitAdmin, { nombre: number; montant: number }> };
   top_commerciaux: { user_id: number; nom: string; prenom: string | null; commission_totale: number }[];
+  presence?: {
+    en_ligne: number;
+    actifs_aujourdhui: number;
+    actifs_7j: number;
+    seuil_secondes: number;
+    recents: {
+      user_id: number;
+      nom: string;
+      prenom: string | null;
+      photo: string | null;
+      categorie_commercial: CategorieCommercial | null;
+      en_ligne: boolean;
+      derniere_activite: string;
+    }[];
+  };
+};
+
+export type LigneCommissionCommercial = {
+  user_id: number;
+  nom: string;
+  prenom: string | null;
+  photo: string | null;
+  categorie_commercial: CategorieCommercial;
+  taux_reference: number;
+  ventes: number;
+  produits_vendus: number;
+  chiffre_affaires: number;
+  commission_generee: number;
+  commission_par_produit: number;
+  commission_par_vente: number;
+  commission_creditee: number;
+  commission_reprise: number;
+  commission_retiree: number;
+  solde: number;
+};
+
+export type CommissionsCategorie = {
+  commerciaux: number;
+  commerciaux_ayant_vendu: number;
+  taux_reference: number;
+  ventes: number;
+  produits_vendus: number;
+  chiffre_affaires: number;
+  commission_generee: number;
+  commission_par_produit: number;
+  commission_par_vente: number;
+  commission_moyenne_par_commercial: number;
+  part_du_ca: number;
+  commission_creditee: number;
+  commission_retiree: number;
+  solde: number;
+};
+
+/** GET /admin/commerciaux/commissions?periode=… */
+export type RapportCommissionsCommerciaux = {
+  periode: { cle: string; debut: string | null; fin: string };
+  totaux: {
+    commission_generee: number;
+    produits_vendus: number;
+    ventes: number;
+    commission_creditee: number;
+    commission_retiree: number;
+    commission_reprise: number;
+    solde: number;
+  };
+  par_categorie: Record<CategorieCommercial, CommissionsCategorie>;
+  par_commercial: LigneCommissionCommercial[];
 };
 
 export function clientDepuisLibelle(dateInscriptionIso: string): string {
@@ -947,6 +1014,9 @@ export type CommercialAdmin = {
   prenom: string | null;
   categorie_commercial: CategorieCommercial;
   actif: boolean;
+  /** Présence : app ouverte (activité récente) — distincte du statut du compte. */
+  en_ligne?: boolean;
+  derniere_activite?: string | null;
   membre_depuis: string;
   commandes_total: number;
   commandes_validees: number;
@@ -960,6 +1030,9 @@ export type CommercialDetailAdmin = {
   prenom: string | null;
   telephone: string | null;
   actif: boolean;
+  en_ligne?: boolean;
+  derniere_activite?: string | null;
+  derniere_connexion?: string | null;
   nom_entreprise: string | null;
   localisation: string | null;
   categorie_commercial: CategorieCommercial;

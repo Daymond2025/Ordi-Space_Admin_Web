@@ -20,6 +20,7 @@ export type LignePerformance = {
   telephone: string | null;
   photo: string | null;
   statut_compte: string;
+  en_ligne?: boolean;
   categorie_commercial: CategorieCommercialPerf | null;
   commandes_envoyees: number;
   ventes: number;
