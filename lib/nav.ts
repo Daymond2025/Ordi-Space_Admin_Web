@@ -196,7 +196,10 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
     groupes: [
       {
         label: "Gestion commerciaux",
-        elements: [{ label: "Liste des commerciaux", href: "/commerciaux/liste" }],
+        elements: [
+          { label: "Liste des commerciaux", href: "/commerciaux/liste" },
+          { label: "Performance & classements", href: "/commerciaux/performance" },
+        ],
       },
       {
         label: "Paiements",

@@ -138,6 +138,17 @@ export default function CommerciauxTableauDeBordPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <Link
+        href="/commerciaux/performance"
+        className="group flex items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-[#0b2a6b] via-[#1d63e0] to-[#4fa6fe] p-5 text-white transition hover:shadow-lg"
+      >
+        <div>
+          <p className="text-sm font-black">🏆 Performance &amp; classements</p>
+          <p className="mt-0.5 text-xs text-white/80">Score de chaque commercial, podium, objectifs atteints, commerciaux à accompagner et export.</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-white px-4 py-2 text-xs font-bold text-[color:var(--brand-blue-end)] transition group-hover:translate-x-0.5">Voir le classement →</span>
+      </Link>
+
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
         <CarteKpi label="Total commerciaux" valeur={String(commerciaux.total)} sousLabel={`${commerciaux.nouveaux_30j} nouveaux (30j)`} icone={CommerciauxIcon} theme="bleu" />
         <CarteKpi label="Commandes livrées" valeur={String(commandes.livrees)} icone={CheckIcon} theme="emeraude" />
@@ -214,8 +225,8 @@ export default function CommerciauxTableauDeBordPage() {
       <CarteSection
         titre="Top 5 commerciaux (commission totale)"
         action={
-          <Link href="/commerciaux/liste" className="text-xs font-semibold text-[color:var(--brand-blue-end)]">
-            Voir la liste →
+          <Link href="/commerciaux/performance" className="text-xs font-semibold text-[color:var(--brand-blue-end)]">
+            Classement complet →
           </Link>
         }
         enfant={
