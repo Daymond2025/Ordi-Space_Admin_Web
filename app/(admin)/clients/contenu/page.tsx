@@ -96,12 +96,14 @@ export default function ContenuPage() {
                   <Image src={contenu.image_couverture} alt="" fill className="object-cover" />
                 ) : contenu.id_video_youtube ? (
                   <Image src={`https://i.ytimg.com/vi/${contenu.id_video_youtube}/hqdefault.jpg`} alt="" fill className="object-cover" />
+                ) : contenu.fichier_video ? (
+                  <video src={`${contenu.fichier_video}#t=1`} muted preload="metadata" playsInline className="h-full w-full object-cover" />
                 ) : (
                   <span className="flex h-full w-full items-center justify-center text-brand-muted">
                     <ImagePlaceholderIcon className="h-8 w-8" />
                   </span>
                 )}
-                {contenu.id_video_youtube ? (
+                {contenu.id_video_youtube || contenu.fichier_video ? (
                   <span className="absolute inset-0 flex items-center justify-center bg-black/15">
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-brand-ink">
                       <PlayIcon className="h-4 w-4" />

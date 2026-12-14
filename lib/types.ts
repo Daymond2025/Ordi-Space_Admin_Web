@@ -143,6 +143,8 @@ export type Tutoriel = {
   titre: string;
   type: TypeTutoriel;
   url_video: string | null;
+  /** URL publique de la vidéo téléversée depuis l'appareil (alternative au lien YouTube). */
+  fichier_video: string | null;
   id_video_youtube: string | null;
   contenu: string | null;
   image_couverture: string | null;
