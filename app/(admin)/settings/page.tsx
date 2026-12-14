@@ -7,12 +7,14 @@ import { apiFetch } from "@/lib/api";
 import { formaterDate, LIBELLE_STATUT_COMPTE, STYLE_STATUT_COMPTE, type AdministrateurAdmin } from "@/lib/types";
 import { NAV_ITEMS } from "@/lib/nav";
 import { ModaleAdministrateur } from "@/components/ModaleAdministrateur";
+import { ConnecteurClaude } from "@/components/ConnecteurClaude";
 import { PageHero } from "@/components/PageHero";
 import { PencilIcon, PlusIcon, SettingsIcon, ShieldCheckIcon, TrashIcon, UserAvatarIcon, UserPlusIcon } from "@/components/icons";
 
 const ONGLETS = [
   { id: "compte", label: "Mon compte" },
   { id: "administrateurs", label: "Administrateurs" },
+  { id: "claude", label: "Connecteur Claude" },
 ] as const;
 
 type Onglet = (typeof ONGLETS)[number]["id"];
@@ -271,7 +273,8 @@ export default function SettingsPage() {
   const { user } = useAuth();
   const [onglet, setOnglet] = useState<Onglet>("compte");
   const superAdmin = estSuperAdmin(user);
-  const ongletsVisibles = ONGLETS.filter((o) => o.id !== "administrateurs" || superAdmin);
+  // « Administrateurs » et « Connecteur Claude » : super-admin uniquement.
+  const ongletsVisibles = ONGLETS.filter((o) => o.id === "compte" || superAdmin);
 
   return (
     <div className="flex flex-col gap-6">
@@ -292,14 +295,20 @@ export default function SettingsPage() {
                 onglet === o.id ? "bg-brand-ink text-white" : "border border-brand-line bg-white text-brand-muted"
               }`}
             >
-              {o.id === "administrateurs" ? <UserPlusIcon className="h-4 w-4" /> : <UserAvatarIcon className="h-4 w-4" />}
+              {o.id === "administrateurs" ? (
+                <UserPlusIcon className="h-4 w-4" />
+              ) : o.id === "claude" ? (
+                <ShieldCheckIcon className="h-4 w-4" />
+              ) : (
+                <UserAvatarIcon className="h-4 w-4" />
+              )}
               {o.label}
             </button>
           ))}
         </div>
       ) : null}
 
-      {onglet === "compte" || !superAdmin ? <OngletMonCompte /> : <OngletAdministrateurs />}
+      {onglet === "compte" || !superAdmin ? <OngletMonCompte /> : onglet === "claude" ? <ConnecteurClaude /> : <OngletAdministrateurs />}
     </div>
   );
 }
