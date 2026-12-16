@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { ApiRequestError, apiFetch } from "@/lib/api";
@@ -11,7 +13,7 @@ import {
   type ReponseCommandesCentrales,
   type StatutCommandeCentrale,
 } from "@/lib/types";
-import { BagIcon, CheckIcon, SearchIcon, ShieldCheckIcon } from "@/components/icons";
+import { BagIcon, CheckIcon, ChevronRightIcon, ImagePlaceholderIcon, SearchIcon, ShieldCheckIcon } from "@/components/icons";
 import { PageHero } from "@/components/PageHero";
 
 const ONGLETS: { id: StatutCommandeCentrale | "toutes"; label: string }[] = [
@@ -49,7 +51,7 @@ function libelleOrigine(c: CommandeCentrale): { titre: string; detail: string | 
   if (c.origine === "boutique") {
     return { titre: c.vendeur || "Livreur", detail: c.source ? `Boutique · ${LIBELLE_SOURCE[c.source]}` : "Boutique" };
   }
-  return { titre: c.canal ?? "Directe", detail: null };
+  return { titre: c.canal ?? "Directe", detail: c.commercial ? `Par ${c.commercial}` : null };
 }
 
 /**
@@ -62,6 +64,7 @@ function libelleOrigine(c: CommandeCentrale): { titre: string; detail: string | 
  */
 export default function CommandesPage() {
   const { token } = useAuth();
+  const router = useRouter();
   const [onglet, setOnglet] = useState<StatutCommandeCentrale | "toutes">("en_attente");
   const [origine, setOrigine] = useState<"toutes" | "boutique" | "directe">("toutes");
   const [saisie, setSaisie] = useState("");
@@ -217,9 +220,9 @@ export default function CommandesPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-[11px] font-semibold uppercase text-brand-muted">
                 <tr>
-                  <th className="px-3 py-3">Commande</th>
-                  <th className="px-3 py-3">Client</th>
+                  <th className="px-4 py-3">Commande</th>
                   <th className="px-3 py-3">Produit</th>
+                  <th className="px-3 py-3">Client</th>
                   <th className="px-3 py-3 text-right">Total à payer</th>
                   <th className="px-3 py-3">Origine</th>
                   <th className="px-3 py-3">Statut</th>
@@ -230,21 +233,44 @@ export default function CommandesPage() {
                 {liste.data.map((c) => {
                   const statut = STYLE_STATUT[c.statut_commande] ?? { classe: "bg-slate-100 text-slate-500", libelle: c.statut_commande };
                   const orig = libelleOrigine(c);
+                  const ouvrir = () => router.push(`/clients/commandes/${c.id}`);
                   return (
-                    <tr key={c.id}>
-                      <td className="px-3 py-3">
-                        <Link href={`/clients/commandes/${c.id}`} className="font-bold text-[color:var(--brand-blue-end)] hover:underline">
-                          n°{c.id}
-                        </Link>
+                    <tr
+                      key={c.id}
+                      // Toute la ligne ouvre le détail complet de la commande.
+                      onClick={ouvrir}
+                      onKeyDown={(e) => e.key === "Enter" && ouvrir()}
+                      tabIndex={0}
+                      aria-label={`Voir le détail de la commande n°${c.id}`}
+                      className="cursor-pointer transition-colors hover:bg-[#F5F8FF] focus:bg-[#F5F8FF] focus:outline-none"
+                    >
+                      <td className="px-4 py-3">
+                        <p className="font-bold text-[color:var(--brand-blue-end)]">n°{c.id}</p>
                         <p className="text-xs text-brand-muted">{formaterDate(c.date)}</p>
+                      </td>
+                      <td className="min-w-[14rem] px-3 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#EEF1F6]">
+                            {c.photo ? (
+                              <Image src={c.photo} alt="" fill sizes="48px" className="object-cover" />
+                            ) : (
+                              <span className="flex h-full w-full items-center justify-center text-brand-muted">
+                                <ImagePlaceholderIcon className="h-5 w-5" />
+                              </span>
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="line-clamp-2 font-semibold text-brand-ink">{c.nom_produit ?? "—"}</p>
+                            <p className="text-xs text-brand-muted">
+                              Qté {c.quantite}
+                              {c.nombre_lignes > 1 ? ` · +${c.nombre_lignes - 1} autre${c.nombre_lignes > 2 ? "s" : ""} produit${c.nombre_lignes > 2 ? "s" : ""}` : ""}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-3 py-3">
                         <p className="font-semibold text-brand-ink">{c.client || "Client"}</p>
                         <p className="text-xs text-brand-muted">{c.client_telephone}</p>
-                      </td>
-                      <td className="min-w-[8.5rem] px-3 py-3 text-brand-ink">
-                        {c.nom_produit ?? "—"}
-                        {c.nombre_lignes > 1 ? <span className="text-xs text-brand-muted"> +{c.nombre_lignes - 1}</span> : null}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">
                         <p className="font-extrabold text-brand-ink">{formaterPrix(c.total_a_payer)} F</p>
@@ -260,7 +286,11 @@ export default function CommandesPage() {
                       </td>
                       <td className="px-3 py-3">
                         {c.origine === "boutique" && c.vendeur_id ? (
-                          <Link href={`/livreurs/${c.vendeur_id}`} className="font-semibold text-brand-ink hover:underline">
+                          <Link
+                            href={`/livreurs/${c.vendeur_id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-semibold text-brand-ink hover:underline"
+                          >
                             {orig.titre}
                           </Link>
                         ) : (
@@ -271,7 +301,8 @@ export default function CommandesPage() {
                       <td className="px-3 py-3">
                         <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${statut.classe}`}>{statut.libelle}</span>
                       </td>
-                      <td className="px-3 py-3 text-right">
+                      {/* Les actions ne doivent pas ouvrir la fiche. */}
+                      <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                         {c.statut_commande === "en_attente" ? (
                           aConfirmer === c.id ? (
                             <div className="flex justify-end gap-2">
@@ -302,8 +333,12 @@ export default function CommandesPage() {
                             </button>
                           )
                         ) : (
-                          <Link href={`/clients/commandes/${c.id}`} className="text-xs font-semibold text-brand-muted hover:underline">
+                          <Link
+                            href={`/clients/commandes/${c.id}`}
+                            className="ml-auto flex w-fit items-center gap-1 whitespace-nowrap rounded-full border border-brand-line px-3.5 py-2 text-xs font-semibold text-brand-ink"
+                          >
                             Détails
+                            <ChevronRightIcon className="h-3.5 w-3.5" />
                           </Link>
                         )}
                       </td>

@@ -1205,7 +1205,13 @@ export type CommandeCentrale = {
   client: string;
   client_telephone: string | null;
   nom_produit: string | null;
+  /** Photo du premier produit de la commande. */
+  photo: string | null;
+  /** Quantité totale commandée (toutes lignes). */
+  quantite: number;
   nombre_lignes: number;
+  /** Commercial (ou agent IA) qui a enregistré la commande. */
+  commercial: string | null;
   montant_total: number;
   total_a_payer: number;
   canal: string | null;
