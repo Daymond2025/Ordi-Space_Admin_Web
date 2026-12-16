@@ -1445,3 +1445,21 @@ export type AdministrateurAdmin = {
     espaces_autorises: string[] | null;
   };
 };
+
+/** GET /coordinateur/commerciaux/{id}/produits — aucun produit = tout le catalogue ; au moins un = restreint. */
+export type ProduitAssigne = {
+  produit_id: number;
+  nom_produit: string;
+  photo: string | null;
+  prix_vente: number;
+  statut_produit: string;
+  quantite_stock: number;
+  fournisseur: string | null;
+  assigne_le: string | null;
+  assigne_par: string | null;
+};
+
+export type ProduitsAssignesCommercial = {
+  restreint: boolean;
+  produits: ProduitAssigne[];
+};
