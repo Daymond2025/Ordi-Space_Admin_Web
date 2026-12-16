@@ -670,7 +670,7 @@ export type CommandeClientDetail = {
 
 // --- Détail commande (admin/commandes/{id}) ------------------------------
 
-export type PersonneCommande = { id: number; nom: string; prenom: string | null };
+export type PersonneCommande = { id: number; nom: string; prenom: string | null; telephone?: string | null; email?: string | null };
 
 export type LigneCommandeDetail = {
   id: number;
@@ -687,8 +687,22 @@ export type LivraisonDetail = {
   statut_livraison: string;
   date_prise_en_charge: string | null;
   date_livraison_effective: string | null;
+  date_livraison_prevue?: string | null;
+  colis_recupere_le?: string | null;
+  livraison_demarree_le?: string | null;
+  arrivee_le?: string | null;
+  retour_necessaire?: boolean;
+  statut_retour?: string | null;
   livreur: { user_id: number; user: PersonneCommande } | null;
-  adresse: { libelle: string | null; rue: string; ville: string; pays: string } | null;
+  adresse: {
+    libelle: string | null;
+    rue: string;
+    ville: string;
+    pays: string;
+    precision_lieu?: string | null;
+    lien_maps?: string | null;
+    localite?: { id: number; nom: string } | null;
+  } | null;
 };
 
 export type PaiementDetail = {
@@ -720,6 +734,25 @@ export type CommandeDetailAdmin = {
   acompte: { id: number; montant: number; statut: string; date_paiement: string | null } | null;
   /** Ce que le client doit encore à la livraison : le total moins la confirmation payée. */
   reliquat: number;
+  /** Total à payer : produits - remise + frais de livraison. */
+  montant_net?: number;
+  client?: { user_id: number; code_parrainage: string | null; user: PersonneCommande } | null;
+  canal_vente?: { id: number; nom_canal: string } | null;
+  notes?: string | null;
+  bonus_offerts?: string | null;
+  /** Commande programmée : moment où elle a été transmise à la coordination. */
+  date_transmission?: string | null;
+  commission_commercial?: string | null;
+  /** Lieu lisible : ville, localité — précision. */
+  zone_livraison?: string | null;
+  preuve_livraison_url?: string | null;
+  historique?: {
+    id: number;
+    action: string;
+    details: string | null;
+    date_heure: string;
+    acteur: { id: number; nom: string; prenom: string | null; type_utilisateur: string } | null;
+  }[];
 };
 
 export const LIBELLE_STATUT_LIVRAISON: Record<string, string> = {

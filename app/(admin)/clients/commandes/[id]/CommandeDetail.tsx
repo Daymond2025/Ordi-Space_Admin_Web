@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch, ApiRequestError } from "@/lib/api";
@@ -12,6 +13,7 @@ import {
   formaterPrix,
   LIBELLE_MODE_PAIEMENT,
   LIBELLE_STATUT_COMMANDE,
+  LIBELLE_STATUT_LIVRAISON,
   LIBELLE_STATUT_PAIEMENT,
   STYLE_STATUT_COMMANDE,
   STYLE_STATUT_PAIEMENT,
@@ -26,15 +28,62 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
+  ClockIcon,
   FournisseursIcon,
   HomeIcon,
   ImagePlaceholderIcon,
   LivreursIcon,
-  SettingsIcon,
+  MailIcon,
   ShieldCheckIcon,
   UserAvatarIcon,
 } from "@/components/icons";
 import { Listbox } from "@/components/Listbox";
+import { useRetour } from "@/lib/navigation";
+
+const LIBELLE_ROLE: Record<string, string> = {
+  administrateur: "Admin",
+  coordinateur: "Coordinateur",
+  commercial: "Commercial",
+  fournisseur: "Fournisseur",
+  livreur: "Livreur",
+  client: "Client",
+  partenaire: "Partenaire",
+};
+
+/** Chiffres seuls pour wa.me — numéro ivoirien : le 0 initial perdu après 225 est rétabli. */
+function lienWhatsapp(telephone: string): string {
+  return `https://wa.me/${telephone.replace(/[^\d]/g, "").replace(/^225(\d{9})$/, "2250$1")}`;
+}
+
+/** Ligne « libellé : valeur » des cartes d'information ; masquée si la valeur est vide. */
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  if (children === null || children === undefined || children === "") return null;
+  return (
+    <div className="flex items-start justify-between gap-4 py-1.5 text-sm">
+      <span className="shrink-0 text-brand-muted">{label}</span>
+      <span className="min-w-0 text-right font-semibold text-brand-ink">{children}</span>
+    </div>
+  );
+}
+
+function Telephone({ numero }: { numero: string | null | undefined }) {
+  if (!numero) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center justify-end gap-2">
+      <a href={`tel:${numero}`} className="text-[color:var(--brand-blue-end)] hover:underline">
+        {numero}
+      </a>
+      <a
+        href={lienWhatsapp(numero)}
+        target="_blank"
+        rel="noreferrer"
+        className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-600"
+      >
+        WhatsApp
+      </a>
+    </span>
+  );
+}
 
 const DEGRADE_ETAPE = "linear-gradient(270deg, #00BFFF 0%, #0077FF 100%)";
 
@@ -101,6 +150,11 @@ function ActeurCarte({
       <div>
         <p className="text-sm font-bold text-brand-ink">{personne ? nomComplet(personne) : "Non assigné"}</p>
         <p className="text-xs text-brand-muted">{label}</p>
+        {personne?.telephone ? (
+          <a href={`tel:${personne.telephone}`} className="mt-1 block text-xs font-semibold text-[color:var(--brand-blue-end)] hover:underline">
+            {personne.telephone}
+          </a>
+        ) : null}
       </div>
       {action ? (
         <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-[color:var(--brand-blue-end)]">{action}</span>
@@ -120,6 +174,8 @@ export function CommandeDetail({ id }: { id: string }) {
   const [statutChoisi, setStatutChoisi] = useState<StatutCommande | "">("");
   const [livreurChoisi, setLivreurChoisi] = useState("");
   const [paiementOuvert, setPaiementOuvert] = useState(false);
+  // La page est ouverte depuis plusieurs sections (commandes, livreurs, fiche client, commercial…) : retour à la page d'origine.
+  const retour = useRetour("/commandes");
 
   function recharger() {
     if (!token) return;
@@ -172,6 +228,10 @@ export function CommandeDetail({ id }: { id: string }) {
   const etapes = acomptePaye ? [ETAPE_CONFIRMATION, ...ETAPES] : ETAPES;
   const decalage = acomptePaye ? 1 : 0;
 
+  const client = commande.client?.user ?? null;
+  const adresse = commande.livraison?.adresse ?? null;
+  const bonus = commande.bonus_offerts ? commande.bonus_offerts.split(",").map((b) => b.trim()).filter(Boolean) : [];
+
   const fournisseurs = Array.from(
     new Map(commande.lignes.filter((l) => l.produit.fournisseur).map((l) => [l.produit.fournisseur!.user_id, l.produit.fournisseur!])).values()
   );
@@ -179,19 +239,143 @@ export function CommandeDetail({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-4 rounded-3xl bg-gradient-brand-blue px-6 py-5">
-        <Link
-          href={`/clients/consultation/${commande.client_id}?onglet=Commandes`}
+        <button
+          type="button"
+          onClick={retour}
+          aria-label="Retour"
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-white"
         >
           <ChevronLeftIcon className="h-5 w-5" />
-        </Link>
-        <h1 className="text-lg font-extrabold text-white">Détails commande</h1>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-white">
-          <SettingsIcon className="h-4 w-4" />
+        </button>
+        <h1 className="text-lg font-extrabold text-white">Détails commande n°{commande.id}</h1>
+        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ring-2 ring-white/60 ${STYLE_STATUT_COMMANDE[commande.statut_commande]}`}>
+          {LIBELLE_STATUT_COMMANDE[commande.statut_commande]}
         </span>
       </div>
 
       {erreur ? <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-600">{erreur}</p> : null}
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="rounded-3xl border border-brand-line bg-white p-6">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-sm font-bold text-brand-ink">Client</p>
+            <Link
+              href={`/clients/consultation/${commande.client_id}`}
+              className="rounded-full border border-brand-line px-3 py-1 text-xs font-semibold text-[color:var(--brand-blue-end)]"
+            >
+              Voir la fiche client
+            </Link>
+          </div>
+          <div className="divide-y divide-brand-line">
+            <Info label="Nom">{client ? nomComplet(client) : "—"}</Info>
+            <Info label="Téléphone">{client?.telephone ? <Telephone numero={client.telephone} /> : "—"}</Info>
+            <Info label="E-mail">
+              {client?.email ? (
+                <a href={`mailto:${client.email}`} className="inline-flex items-center gap-1 text-[color:var(--brand-blue-end)] hover:underline">
+                  <MailIcon className="h-3.5 w-3.5" />
+                  {client.email}
+                </a>
+              ) : null}
+            </Info>
+            <Info label="Code parrainage">{commande.client?.code_parrainage}</Info>
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-brand-line bg-white p-6">
+          <p className="mb-3 text-sm font-bold text-brand-ink">Livraison</p>
+          {commande.livraison ? (
+            <div className="divide-y divide-brand-line">
+              <Info label="Lieu de livraison">{commande.zone_livraison ?? adresse?.ville ?? "—"}</Info>
+              <Info label="Adresse">{adresse ? [adresse.libelle, adresse.rue].filter(Boolean).join(" — ") : null}</Info>
+              <Info label="Localisation">
+                {adresse?.lien_maps ? (
+                  <a href={adresse.lien_maps} target="_blank" rel="noreferrer" className="text-[color:var(--brand-blue-end)] hover:underline">
+                    Ouvrir dans Maps
+                  </a>
+                ) : null}
+              </Info>
+              <Info label="Date et heure prévues">
+                {commande.livraison.date_livraison_prevue ? formaterDateHeure(commande.livraison.date_livraison_prevue) : "Dès que possible"}
+              </Info>
+              <Info label="Statut livraison">{LIBELLE_STATUT_LIVRAISON[commande.livraison.statut_livraison] ?? commande.livraison.statut_livraison}</Info>
+              <Info label="Livreur">
+                {commande.livraison.livreur ? (
+                  <span className="inline-flex flex-col items-end">
+                    <span>{nomComplet(commande.livraison.livreur.user)}</span>
+                    <Telephone numero={commande.livraison.livreur.user.telephone} />
+                  </span>
+                ) : (
+                  "Non assigné"
+                )}
+              </Info>
+              <Info label="Prise en charge">{commande.livraison.date_prise_en_charge ? formaterDateHeure(commande.livraison.date_prise_en_charge) : null}</Info>
+              <Info label="Colis récupéré">{commande.livraison.colis_recupere_le ? formaterDateHeure(commande.livraison.colis_recupere_le) : null}</Info>
+              <Info label="Livraison démarrée">{commande.livraison.livraison_demarree_le ? formaterDateHeure(commande.livraison.livraison_demarree_le) : null}</Info>
+              <Info label="Arrivé chez le client">{commande.livraison.arrivee_le ? formaterDateHeure(commande.livraison.arrivee_le) : null}</Info>
+              <Info label="Livrée le">{commande.livraison.date_livraison_effective ? formaterDateHeure(commande.livraison.date_livraison_effective) : null}</Info>
+              <Info label="Retour">{commande.livraison.retour_necessaire ? commande.livraison.statut_retour ?? "Retour nécessaire" : null}</Info>
+              {commande.preuve_livraison_url ? (
+                <div className="flex items-start justify-between gap-4 py-2 text-sm">
+                  <span className="text-brand-muted">Preuve de livraison</span>
+                  <a href={commande.preuve_livraison_url} target="_blank" rel="noreferrer" className="relative h-20 w-20 overflow-hidden rounded-xl bg-[#EEF1F6]">
+                    <Image src={commande.preuve_livraison_url} alt="Preuve de livraison" fill sizes="80px" className="object-cover" />
+                  </a>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-sm text-brand-muted">Aucune livraison : commande sans produit physique.</p>
+          )}
+        </div>
+      </div>
+
+      <div className="rounded-3xl border border-brand-line bg-white p-6">
+        <p className="mb-3 text-sm font-bold text-brand-ink">Informations de la commande</p>
+        <div className="grid gap-x-10 lg:grid-cols-2">
+          <div className="divide-y divide-brand-line">
+            <Info label="Numéro">n°{commande.id}</Info>
+            <Info label="Passée le">{formaterDateHeure(commande.date_commande)}</Info>
+            <Info label="Transmise à la coordination">{commande.date_transmission ? formaterDateHeure(commande.date_transmission) : null}</Info>
+            <Info label="Validée le">{commande.date_validation ? formaterDateHeure(commande.date_validation) : null}</Info>
+            <Info label="Canal de vente">{commande.canal_vente?.nom_canal}</Info>
+          </div>
+          <div className="divide-y divide-brand-line">
+            <Info label={commande.commercial?.type_commercial === "ia" ? "Agent IA" : "Commercial"}>
+              {commande.commercial ? (
+                <span className="inline-flex flex-col items-end">
+                  <Link href={`/commerciaux/${commande.commercial.user_id}`} className="hover:underline">
+                    {nomComplet(commande.commercial.user)}
+                  </Link>
+                  <Telephone numero={commande.commercial.user.telephone} />
+                </span>
+              ) : (
+                "—"
+              )}
+            </Info>
+            <Info label="Coordinateur">{commande.coordinateur ? nomComplet(commande.coordinateur.user) : null}</Info>
+            <Info label="Commission commercial">
+              {Number(commande.commission_commercial) > 0 ? `${formaterPrix(commande.commission_commercial ?? 0)} CFA` : null}
+            </Info>
+            <Info label="Total à payer">{formaterPrix(commande.montant_net ?? commande.montant_total)} CFA</Info>
+          </div>
+        </div>
+        {bonus.length > 0 ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-brand-line pt-3">
+            <span className="text-sm text-brand-muted">Bonus offerts</span>
+            {bonus.map((b) => (
+              <span key={b} className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600">
+                {b}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {commande.notes ? (
+          <div className="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm">
+            <p className="text-xs font-semibold text-amber-700">Note sur la commande</p>
+            <p className="mt-1 whitespace-pre-line text-brand-ink">{commande.notes}</p>
+          </div>
+        ) : null}
+      </div>
 
       <div className="rounded-3xl border border-brand-line bg-white p-6 shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
@@ -222,13 +406,23 @@ export function CommandeDetail({ id }: { id: string }) {
 
                 <div className="min-w-0 flex-1 basis-40">
                   <p className="truncate text-sm font-bold text-brand-ink">{ligne.produit.nom_produit}</p>
-                  <p className="mt-0.5 text-xs text-brand-muted">Quantité : {ligne.quantite}</p>
+                  <p className="mt-0.5 text-xs text-brand-muted">
+                    Quantité : {ligne.quantite}
+                    {ligne.produit.fournisseur ? ` · Fournisseur : ${ligne.produit.fournisseur.nom_entreprise || nomComplet(ligne.produit.fournisseur.user)}` : ""}
+                  </p>
                 </div>
 
                 <div className="shrink-0">
-                  <p className="mb-1 text-[11px] text-brand-muted">Prix d&apos;achat</p>
+                  <p className="mb-1 text-[11px] text-brand-muted">Prix unitaire</p>
                   <span className="inline-block rounded-lg bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-600">
                     {formaterPrix(ligne.prix_unitaire)} CFA
+                  </span>
+                </div>
+
+                <div className="shrink-0">
+                  <p className="mb-1 text-[11px] text-brand-muted">Sous-total</p>
+                  <span className="inline-block px-0.5 py-1 text-xs font-bold text-brand-ink">
+                    {formaterPrix(Number(ligne.prix_unitaire) * ligne.quantite)} CFA
                   </span>
                 </div>
 
@@ -275,6 +469,10 @@ export function CommandeDetail({ id }: { id: string }) {
               <span className="font-semibold text-brand-ink">+{formaterPrix(commande.frais_livraison)} CFA</span>
             </div>
           ) : null}
+          <div className="flex items-center justify-between border-t border-brand-line pt-2">
+            <span className="font-semibold text-brand-ink">Total à payer</span>
+            <span className="font-extrabold text-brand-ink">{formaterPrix(commande.montant_net ?? commande.montant_total)} CFA</span>
+          </div>
           {acomptePaye ? (
             <>
               <div className="flex items-center justify-between">
@@ -499,6 +697,35 @@ export function CommandeDetail({ id }: { id: string }) {
             }
           />
         </div>
+      </div>
+
+      <div className="rounded-3xl border border-brand-line bg-white p-6">
+        <p className="mb-4 text-sm font-bold text-brand-ink">Historique des actions</p>
+        {commande.historique && commande.historique.length > 0 ? (
+          <ol className="flex flex-col">
+            {commande.historique.map((evenement, i) => (
+              <li key={evenement.id} className="flex gap-3">
+                <div className="flex flex-col items-center">
+                  <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[color:var(--brand-blue-end)]">
+                    <ClockIcon className="h-3.5 w-3.5" />
+                  </span>
+                  {i < commande.historique!.length - 1 ? <span className="w-px flex-1 bg-brand-line" /> : null}
+                </div>
+                <div className="min-w-0 flex-1 pb-4">
+                  <p className="text-sm text-brand-ink">{evenement.details ?? evenement.action}</p>
+                  <p className="mt-0.5 text-xs text-brand-muted">
+                    {formaterDateHeure(evenement.date_heure)}
+                    {evenement.acteur
+                      ? ` · ${nomComplet(evenement.acteur)} (${LIBELLE_ROLE[evenement.acteur.type_utilisateur] ?? evenement.acteur.type_utilisateur})`
+                      : ""}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-sm text-brand-muted">Aucune action enregistrée pour cette commande.</p>
+        )}
       </div>
     </div>
   );
