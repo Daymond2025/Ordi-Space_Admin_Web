@@ -1,0 +1,202 @@
+"use client";
+
+import { useState } from "react";
+import { apiFetch, ApiRequestError } from "@/lib/api";
+import { formaterDateHeure, type CommandeDetailAdmin } from "@/lib/types";
+
+type Action = "client_injoignable" | "numero_incorrect" | "reportee" | "en_attente";
+
+const ACTIONS: { valeur: Action; libelle: string; aide: string; style: string }[] = [
+  {
+    valeur: "client_injoignable",
+    libelle: "Client injoignable",
+    aide: "Le client ne répond pas (répondeur, téléphone éteint…). Le commercial est notifié et la commande passe dans la liste « Injoignable ».",
+    style: "border-amber-200 bg-amber-50 text-amber-700",
+  },
+  {
+    valeur: "numero_incorrect",
+    libelle: "Numéro incorrect",
+    aide: "Le numéro du client est faux ou attribué à quelqu'un d'autre. Le commercial est notifié pour le corriger.",
+    style: "border-rose-200 bg-rose-50 text-rose-600",
+  },
+  {
+    valeur: "reportee",
+    libelle: "Reporter la livraison",
+    aide: "Le client demande une autre date. Le commercial est notifié avec la nouvelle date de livraison.",
+    style: "border-violet-200 bg-violet-50 text-violet-700",
+  },
+  {
+    valeur: "en_attente",
+    libelle: "Client joint",
+    aide: "Le client a été joint : la commande revient en attente de traitement.",
+    style: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  },
+];
+
+const STATUTS_SUIVI = ["client_injoignable", "numero_incorrect", "reportee"];
+
+/** Statuts depuis lesquels on peut encore joindre le client (avant la livraison). */
+const STATUTS_JOIGNABLES = ["en_attente", "validee", "en_preparation", "reportee", "client_injoignable", "numero_incorrect"];
+
+/**
+ * Suivi du client depuis le détail commande : après l'appel du client, l'admin
+ * consigne le résultat (injoignable, numéro incorrect, report avec nouvelle date)
+ * avec un motif. Le motif est publié dans la discussion de la commande et le
+ * commercial est notifié.
+ */
+export function SuiviClient({
+  commande,
+  token,
+  onEnregistre,
+}: {
+  commande: CommandeDetailAdmin;
+  token: string;
+  onEnregistre: () => void;
+}) {
+  const [action, setAction] = useState<Action | null>(null);
+  const [motif, setMotif] = useState("");
+  const [dateReport, setDateReport] = useState("");
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  const statut = commande.statut_commande;
+  const enSuivi = STATUTS_SUIVI.includes(statut);
+  const joignable = STATUTS_JOIGNABLES.includes(statut);
+
+  if (!joignable && !enSuivi) return null;
+
+  const actions = ACTIONS.filter((a) => a.valeur !== statut && (a.valeur !== "en_attente" || enSuivi));
+  const actionChoisie = ACTIONS.find((a) => a.valeur === action) ?? null;
+  const dateRequise = action === "reportee";
+  const motifRequis = action !== null && action !== "en_attente";
+  const peutEnvoyer = action !== null && !enCours && (!motifRequis || motif.trim() !== "") && (!dateRequise || dateReport !== "");
+
+  function choisir(a: Action) {
+    setAction(a === action ? null : a);
+    setErreur(null);
+  }
+
+  async function enregistrer() {
+    if (!action || !peutEnvoyer) return;
+    setEnCours(true);
+    setErreur(null);
+    try {
+      await apiFetch(`/admin/commandes/${commande.id}/statut`, {
+        method: "PATCH",
+        token,
+        body: {
+          statut_commande: action,
+          ...(motif.trim() ? { motif: motif.trim() } : {}),
+          ...(action === "reportee" ? { date_report: new Date(dateReport).toISOString() } : {}),
+        },
+      });
+      setAction(null);
+      setMotif("");
+      setDateReport("");
+      onEnregistre();
+    } catch (e) {
+      setErreur(e instanceof ApiRequestError ? e.message : "Impossible d'enregistrer le suivi du client.");
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  return (
+    <div className="rounded-3xl border border-brand-line bg-white p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-bold text-brand-ink">Suivi du client</p>
+          <p className="text-xs text-brand-muted">Après avoir appelé le client, consignez le résultat : le commercial est notifié.</p>
+        </div>
+      </div>
+
+      {enSuivi && (commande.motif_statut || commande.date_report) ? (
+        <div className="mt-4 rounded-2xl bg-[#F6F7FB] px-4 py-3 text-sm">
+          {commande.date_report ? (
+            <p className="text-brand-ink">
+              <span className="font-semibold">Livraison reportée au :</span> {formaterDateHeure(commande.date_report)}
+            </p>
+          ) : null}
+          {commande.motif_statut ? (
+            <p className="mt-0.5 whitespace-pre-line text-brand-ink">
+              <span className="font-semibold">Motif :</span> {commande.motif_statut}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {actions.map((a) => (
+          <button
+            key={a.valeur}
+            type="button"
+            onClick={() => choisir(a.valeur)}
+            className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
+              action === a.valeur ? `${a.style} ring-2 ring-offset-1 ring-current` : "border-brand-line bg-white text-brand-ink hover:bg-[#F6F7FB]"
+            }`}
+          >
+            {a.libelle}
+          </button>
+        ))}
+      </div>
+
+      {actionChoisie ? (
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-brand-line p-4">
+          <p className="text-xs text-brand-muted">{actionChoisie.aide}</p>
+
+          {dateRequise ? (
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-muted">
+              Nouvelle date et heure de livraison
+              <input
+                type="datetime-local"
+                value={dateReport}
+                onChange={(e) => setDateReport(e.target.value)}
+                className="h-11 rounded-xl border border-brand-line px-3 text-sm text-brand-ink outline-none focus:border-[color:var(--brand-blue-end)]"
+              />
+            </label>
+          ) : null}
+
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-muted">
+            {motifRequis ? "Motif (envoyé au commercial)" : "Commentaire (facultatif)"}
+            <textarea
+              value={motif}
+              onChange={(e) => setMotif(e.target.value)}
+              maxLength={500}
+              rows={3}
+              placeholder={
+                action === "client_injoignable"
+                  ? "Ex. : trois appels, tombe sur le répondeur"
+                  : action === "reportee"
+                    ? "Ex. : le client est en déplacement jusqu'à jeudi"
+                    : action === "numero_incorrect"
+                      ? "Ex. : le numéro appartient à une autre personne"
+                      : "Ex. : client joint, livraison confirmée"
+              }
+              className="rounded-xl border border-brand-line px-3 py-2 text-sm text-brand-ink outline-none focus:border-[color:var(--brand-blue-end)]"
+            />
+          </label>
+
+          {erreur ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600">{erreur}</p> : null}
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAction(null)}
+              className="h-10 rounded-xl border border-brand-line px-4 text-xs font-semibold text-brand-ink"
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              onClick={enregistrer}
+              disabled={!peutEnvoyer}
+              className="h-10 rounded-xl bg-brand-ink px-5 text-xs font-semibold text-white disabled:opacity-40"
+            >
+              {enCours ? "Envoi…" : "Notifier le commercial"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

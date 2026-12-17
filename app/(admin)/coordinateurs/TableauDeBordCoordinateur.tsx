@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
@@ -152,7 +153,12 @@ export function TableauDeBordCoordinateur() {
         ) : (
           <div className="grid grid-cols-3 gap-4">
             {produits.map((produit) => (
-              <div key={produit.produit_id} className="flex gap-3 rounded-2xl border border-brand-line bg-white p-4">
+              // Tap → conversation de commandes du produit (même fil que le coordinateur).
+              <Link
+                key={produit.produit_id}
+                href={`/operations/produits/${produit.produit_id}/conversation`}
+                className="flex gap-3 rounded-2xl border border-brand-line bg-white p-4 transition-colors hover:border-blue-200 hover:bg-[#F5F8FF]"
+              >
                 <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#EEF1F6]">
                   {produit.photo ? (
                     <Image src={produit.photo} alt="" fill className="object-cover" />
@@ -183,7 +189,7 @@ export function TableauDeBordCoordinateur() {
                     </p>
                   ) : null}
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         )}

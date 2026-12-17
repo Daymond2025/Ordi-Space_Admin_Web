@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
+import { useRetour } from "@/lib/navigation";
 import type { ConversationProduit, ItemFil, Produit } from "@/lib/types";
 import { BulleMessage } from "@/components/discussion/BulleMessage";
 import { CarteCommandeDiscussion } from "@/components/discussion/CarteCommandeDiscussion";
@@ -32,6 +33,7 @@ function StatPastille({ valeur, label, couleur }: { valeur: number; label: strin
 
 export function EcranConversationProduit({ produitId }: { produitId: number }) {
   const { user, token } = useAuth();
+  const retour = useRetour(`/operations/produits/${produitId}`);
   const [produit, setProduit] = useState<Produit | null>(null);
   const [conversation, setConversation] = useState<ConversationProduit | null>(null);
   const [chargement, setChargement] = useState(true);
@@ -103,9 +105,15 @@ export function EcranConversationProduit({ produitId }: { produitId: number }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-3">
-        <Link href={`/operations/produits/${produitId}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white border border-brand-line">
+        {/* Ouverte depuis plusieurs pages (Opérations, fiche produit, tableau de bord coordinateur) : retour à la page d'origine. */}
+        <button
+          type="button"
+          onClick={retour}
+          aria-label="Retour"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white border border-brand-line"
+        >
           <ChevronLeftIcon className="h-5 w-5" />
-        </Link>
+        </button>
         <div>
           <h1 className="text-2xl font-bold text-brand-ink">Conversation</h1>
           <p className="text-sm text-brand-muted">Fil des commandes et messages sur ce produit</p>

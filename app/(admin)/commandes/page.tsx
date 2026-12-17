@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { ApiRequestError, apiFetch } from "@/lib/api";
 import {
   formaterDate,
+  formaterDateHeure,
   formaterPrix,
   type CommandeCentrale,
   type ReponseCommandesCentrales,
@@ -21,6 +22,10 @@ const ONGLETS: { id: StatutCommandeCentrale | "toutes"; label: string }[] = [
   { id: "validee", label: "Validées" },
   { id: "en_preparation", label: "En préparation" },
   { id: "en_livraison", label: "En livraison" },
+  // Suivi du client : commandes à rappeler ou à replanifier (motif et date affichés dans la ligne).
+  { id: "reportee", label: "Reportées" },
+  { id: "client_injoignable", label: "Injoignables" },
+  { id: "numero_incorrect", label: "Numéro incorrect" },
   { id: "livree", label: "Livrées" },
   { id: "annulee", label: "Annulées" },
   { id: "toutes", label: "Toutes" },
@@ -303,6 +308,12 @@ export default function CommandesPage() {
                       </td>
                       <td className="px-3 py-3">
                         <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${statut.classe}`}>{statut.libelle}</span>
+                        {c.date_report && c.statut_commande === "reportee" ? (
+                          <p className="mt-1 whitespace-nowrap text-[11px] font-semibold text-brand-ink">Au {formaterDateHeure(c.date_report)}</p>
+                        ) : null}
+                        {c.motif_statut ? (
+                          <p className="mt-1 line-clamp-2 max-w-[14rem] text-[11px] text-brand-muted" title={c.motif_statut}>{c.motif_statut}</p>
+                        ) : null}
                       </td>
                       {/* Les actions ne doivent pas ouvrir la fiche. */}
                       <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>

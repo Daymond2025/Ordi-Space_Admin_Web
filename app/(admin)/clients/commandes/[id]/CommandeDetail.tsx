@@ -39,6 +39,7 @@ import {
 } from "@/components/icons";
 import { Listbox } from "@/components/Listbox";
 import { useRetour } from "@/lib/navigation";
+import { SuiviClient } from "./SuiviClient";
 
 const LIBELLE_ROLE: Record<string, string> = {
   administrateur: "Admin",
@@ -503,6 +504,8 @@ export function CommandeDetail({ id }: { id: string }) {
           ) : null}
         </div>
       </div>
+
+      {token ? <SuiviClient commande={commande} token={token} onEnregistre={recharger} /> : null}
 
       <div className="rounded-3xl border border-brand-line bg-white p-6 shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-3">

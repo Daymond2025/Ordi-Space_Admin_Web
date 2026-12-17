@@ -720,6 +720,10 @@ export type CommandeDetailAdmin = {
   cree_par?: (PersonneCommande & { id: number; type_utilisateur: string }) | null;
   client_id: number;
   statut_commande: StatutCommande;
+  /** Motif saisi lors du suivi du client (injoignable, numéro incorrect, report). */
+  motif_statut?: string | null;
+  /** Nouvelle date de livraison convenue lors d'un report. */
+  date_report?: string | null;
   montant_total: string;
   montant_remise: string;
   frais_livraison: string;
@@ -1204,6 +1208,8 @@ export type CommandeCentrale = {
   id: number;
   date: string;
   statut_commande: StatutCommandeCentrale;
+  motif_statut?: string | null;
+  date_report?: string | null;
   client: string;
   client_telephone: string | null;
   nom_produit: string | null;
