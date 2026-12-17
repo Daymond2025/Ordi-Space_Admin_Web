@@ -40,6 +40,7 @@ import {
 import { Listbox } from "@/components/Listbox";
 import { useRetour } from "@/lib/navigation";
 import { SuiviClient } from "./SuiviClient";
+import { CarteDateLivraison } from "./CarteDateLivraison";
 
 const LIBELLE_ROLE: Record<string, string> = {
   administrateur: "Admin",
@@ -103,9 +104,16 @@ const ORDRE_STATUT: Record<StatutCommande, number> = {
   en_livraison: 3,
   livree: 4,
   annulee: -1,
+  // Suivi du client : la commande attend encore sa livraison.
+  reportee: 0,
+  client_injoignable: 0,
+  numero_incorrect: 0,
 };
 
-const OPTIONS_STATUT = (Object.keys(LIBELLE_STATUT_COMMANDE) as StatutCommande[]).map((s) => ({
+// Les statuts de suivi du client passent par le panneau « Suivi du client » (motif, date de report).
+const STATUTS_SUIVI_CLIENT: StatutCommande[] = ["reportee", "client_injoignable", "numero_incorrect"];
+
+const OPTIONS_STATUT = (Object.keys(LIBELLE_STATUT_COMMANDE) as StatutCommande[]).filter((s) => !STATUTS_SUIVI_CLIENT.includes(s)).map((s) => ({
   value: s,
   label: LIBELLE_STATUT_COMMANDE[s],
 }));
@@ -255,6 +263,8 @@ export function CommandeDetail({ id }: { id: string }) {
       </div>
 
       {erreur ? <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-600">{erreur}</p> : null}
+
+      <CarteDateLivraison commande={commande} />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="rounded-3xl border border-brand-line bg-white p-6">

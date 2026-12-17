@@ -631,7 +631,16 @@ export type BadgesClientDetail = { garantie_active: boolean; segment: SegmentCli
 
 export type ActiviteClient = { categorie: string; description: string; date: string };
 
-export type StatutCommande = "en_attente" | "validee" | "en_preparation" | "en_livraison" | "livree" | "annulee";
+export type StatutCommande =
+  | "en_attente"
+  | "validee"
+  | "en_preparation"
+  | "en_livraison"
+  | "livree"
+  | "annulee"
+  | "reportee"
+  | "client_injoignable"
+  | "numero_incorrect";
 
 export const LIBELLE_STATUT_COMMANDE: Record<StatutCommande, string> = {
   en_attente: "En attente",
@@ -640,6 +649,9 @@ export const LIBELLE_STATUT_COMMANDE: Record<StatutCommande, string> = {
   en_livraison: "En livraison",
   livree: "Livrée",
   annulee: "Annulée",
+  reportee: "Reportée",
+  client_injoignable: "Client injoignable",
+  numero_incorrect: "Numéro incorrect",
 };
 
 export const STYLE_STATUT_COMMANDE: Record<StatutCommande, string> = {
@@ -649,6 +661,9 @@ export const STYLE_STATUT_COMMANDE: Record<StatutCommande, string> = {
   en_livraison: "bg-[color:var(--brand-blue-end)] text-white",
   livree: "bg-emerald-500 text-white",
   annulee: "bg-rose-500 text-white",
+  reportee: "bg-violet-500 text-white",
+  client_injoignable: "bg-amber-500 text-white",
+  numero_incorrect: "bg-rose-400 text-white",
 };
 
 export type LigneCommandeAdmin = {
