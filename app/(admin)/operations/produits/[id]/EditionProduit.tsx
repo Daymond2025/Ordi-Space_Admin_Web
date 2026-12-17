@@ -156,7 +156,13 @@ export function EditionProduit({ id }: { id: string }) {
   }
 
   async function supprimerProduit() {
-    if (!token || !confirm("Supprimer définitivement ce produit ?")) return;
+    if (
+      !token ||
+      !confirm(
+        "Supprimer ce produit de la plateforme ?\n\nIl disparaîtra de l'espace administrateur et des catalogues de toutes les applications. S'il a déjà été commandé, les commandes passées le gardent dans leur historique.",
+      )
+    )
+      return;
     try {
       await apiFetch(`/produits/${id}`, { method: "DELETE", token });
       router.push("/operations/produits");
