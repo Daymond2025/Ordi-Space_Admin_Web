@@ -32,8 +32,8 @@ function Vignette({ src }: { src: string | null | undefined }) {
 
 /**
  * « Produits assignés » (fiche commercial Admin) — mêmes routes que le
- * Coordinateur. Aucun produit assigné = le commercial voit tout le catalogue ;
- * au moins un = il ne voit et ne vend plus que ceux-là.
+ * Coordinateur. Chaque produit assigné s'affiche en carte sur l'accueil du
+ * commercial, qui commande directement dessus ; il garde tout le catalogue.
  */
 export function ProduitsAssignes({ commercialId, modifiable }: { commercialId: number; modifiable: boolean }) {
   const { token } = useAuth();
@@ -51,7 +51,7 @@ export function ProduitsAssignes({ commercialId, modifiable }: { commercialId: n
         if (!annule) setDonnees(d);
       })
       .catch(() => {
-        if (!annule) setDonnees({ restreint: false, produits: [] });
+        if (!annule) setDonnees({ produits: [] });
       });
     return () => {
       annule = true;
@@ -87,8 +87,8 @@ export function ProduitsAssignes({ commercialId, modifiable }: { commercialId: n
           <p className="mt-0.5 text-xs text-brand-muted">
             {donnees === null
               ? "Chargement…"
-              : donnees.restreint
-                ? `${produits.length} produit${produits.length > 1 ? "s" : ""} — le commercial ne voit et ne vend que ceux-là`
+              : produits.length > 0
+                ? `${produits.length} produit${produits.length > 1 ? "s" : ""} — affichés en cartes sur l'accueil du commercial, qui garde tout le catalogue`
                 : "Aucun produit assigné — le commercial voit tout le catalogue"}
           </p>
         </div>
@@ -173,8 +173,8 @@ export function ProduitsAssignes({ commercialId, modifiable }: { commercialId: n
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-white p-6">
             <p className="text-base font-bold text-brand-ink">Désassigner « {aRetirer.nom_produit} » ?</p>
             <p className="mt-2 text-sm text-brand-muted">
-              Le commercial ne pourra plus le vendre. Ses commandes déjà passées sur ce produit restent intactes.
-              {produits.length === 1 ? " C'était son dernier produit assigné : il verra de nouveau tout le catalogue." : ""}
+              Sa carte disparaîtra de l&apos;accueil du commercial s&apos;il n&apos;a encore aucune commande dessus. Il peut toujours le
+              vendre depuis le catalogue, et ses commandes passées restent intactes.
             </p>
             <div className="mt-5 flex gap-2">
               <button

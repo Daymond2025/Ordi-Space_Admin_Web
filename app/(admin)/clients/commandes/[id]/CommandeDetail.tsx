@@ -352,6 +352,14 @@ export function CommandeDetail({ id }: { id: string }) {
                 "—"
               )}
             </Info>
+            {commande.cree_par && ["coordinateur", "administrateur"].includes(commande.cree_par.type_utilisateur) ? (
+              <Info label={`Vendue par (${commande.cree_par.type_utilisateur === "coordinateur" ? "coordinateur" : "admin"})`}>
+                <span className="inline-flex flex-col items-end">
+                  {nomComplet(commande.cree_par)}
+                  <Telephone numero={commande.cree_par.telephone} />
+                </span>
+              </Info>
+            ) : null}
             <Info label="Coordinateur">{commande.coordinateur ? nomComplet(commande.coordinateur.user) : null}</Info>
             <Info label="Commission commercial">
               {Number(commande.commission_commercial) > 0 ? `${formaterPrix(commande.commission_commercial ?? 0)} CFA` : null}

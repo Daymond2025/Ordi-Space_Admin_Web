@@ -716,6 +716,8 @@ export type PaiementDetail = {
 
 export type CommandeDetailAdmin = {
   id: number;
+  /** Qui a saisi la commande — un coordinateur qui vend depuis son application. */
+  cree_par?: (PersonneCommande & { id: number; type_utilisateur: string }) | null;
   client_id: number;
   statut_commande: StatutCommande;
   montant_total: string;
@@ -1212,6 +1214,8 @@ export type CommandeCentrale = {
   nombre_lignes: number;
   /** Commercial (ou agent IA) qui a enregistré la commande. */
   commercial: string | null;
+  /** Vendue par un coordinateur (ou un admin) depuis son application. */
+  vendue_par?: { nom: string; role: string } | null;
   montant_total: number;
   total_a_payer: number;
   canal: string | null;
@@ -1446,7 +1450,7 @@ export type AdministrateurAdmin = {
   };
 };
 
-/** GET /coordinateur/commerciaux/{id}/produits — aucun produit = tout le catalogue ; au moins un = restreint. */
+/** GET /coordinateur/commerciaux/{id}/produits — produits affichés en cartes sur l'accueil du commercial. */
 export type ProduitAssigne = {
   produit_id: number;
   nom_produit: string;
@@ -1460,6 +1464,5 @@ export type ProduitAssigne = {
 };
 
 export type ProduitsAssignesCommercial = {
-  restreint: boolean;
   produits: ProduitAssigne[];
 };

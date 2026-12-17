@@ -51,6 +51,9 @@ function libelleOrigine(c: CommandeCentrale): { titre: string; detail: string | 
   if (c.origine === "boutique") {
     return { titre: c.vendeur || "Livreur", detail: c.source ? `Boutique · ${LIBELLE_SOURCE[c.source]}` : "Boutique" };
   }
+  if (c.vendue_par) {
+    return { titre: c.canal ?? "Directe", detail: `Par ${c.vendue_par.nom} (${c.vendue_par.role === "coordinateur" ? "coordinateur" : "admin"})` };
+  }
   return { titre: c.canal ?? "Directe", detail: c.commercial ? `Par ${c.commercial}` : null };
 }
 
