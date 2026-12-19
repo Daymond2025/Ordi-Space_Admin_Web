@@ -28,7 +28,7 @@ const ACTIONS: { valeur: Action; libelle: string; aide: string; style: string }[
   {
     valeur: "en_attente",
     libelle: "Client joint",
-    aide: "Le client a été joint : la commande revient en attente de traitement.",
+    aide: "Le client a été joint : la commande revient en attente de traitement. Le commercial est notifié.",
     style: "border-emerald-200 bg-emerald-50 text-emerald-700",
   },
 ];
@@ -58,6 +58,7 @@ export function SuiviClient({
   const [dateReport, setDateReport] = useState("");
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [succes, setSucces] = useState<string | null>(null);
 
   const statut = commande.statut_commande;
   const enSuivi = STATUTS_SUIVI.includes(statut);
@@ -69,17 +70,35 @@ export function SuiviClient({
   const actionChoisie = ACTIONS.find((a) => a.valeur === action) ?? null;
   const dateRequise = action === "reportee";
   const motifRequis = action !== null && action !== "en_attente";
-  const peutEnvoyer = action !== null && !enCours && (!motifRequis || motif.trim() !== "") && (!dateRequise || dateReport !== "");
+
+  // Commercial humain à prévenir (l'agent IA n'a pas d'application).
+  const commercial = commande.commercial && commande.commercial.type_commercial !== "ia" ? commande.commercial : null;
+  const nomCommercial = commercial ? [commercial.user.prenom, commercial.user.nom].filter(Boolean).join(" ") : null;
 
   function choisir(a: Action) {
     setAction(a === action ? null : a);
     setErreur(null);
+    setSucces(null);
   }
 
   async function enregistrer() {
-    if (!action || !peutEnvoyer) return;
+    if (!action || enCours) return;
+    // Le bouton reste cliquable : on dit ce qui manque au lieu de le griser.
+    if (dateRequise && dateReport === "") {
+      setErreur("Choisissez la nouvelle date et heure de livraison.");
+      return;
+    }
+    if (dateRequise && new Date(dateReport).getTime() <= Date.now()) {
+      setErreur("La nouvelle date de livraison doit être dans le futur.");
+      return;
+    }
+    if (motifRequis && motif.trim() === "") {
+      setErreur("Indiquez le motif : il est envoyé au commercial.");
+      return;
+    }
     setEnCours(true);
     setErreur(null);
+    setSucces(null);
     try {
       await apiFetch(`/admin/commandes/${commande.id}/statut`, {
         method: "PATCH",
@@ -93,6 +112,7 @@ export function SuiviClient({
       setAction(null);
       setMotif("");
       setDateReport("");
+      setSucces(nomCommercial ? `${nomCommercial} a été notifié.` : "Suivi du client enregistré.");
       onEnregistre();
     } catch (e) {
       setErreur(e instanceof ApiRequestError ? e.message : "Impossible d'enregistrer le suivi du client.");
@@ -106,7 +126,10 @@ export function SuiviClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-brand-ink">Suivi du client</p>
-          <p className="text-xs text-brand-muted">Après avoir appelé le client, consignez le résultat : le commercial est notifié.</p>
+          <p className="text-xs text-brand-muted">
+            Après avoir appelé le client, consignez le résultat
+            {nomCommercial ? ` : le commercial ${nomCommercial} est notifié.` : commande.commercial ? "." : " (commande sans commercial à notifier)."}
+          </p>
         </div>
       </div>
 
@@ -140,6 +163,8 @@ export function SuiviClient({
         ))}
       </div>
 
+      {succes ? <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">{succes}</p> : null}
+
       {actionChoisie ? (
         <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-brand-line p-4">
           <p className="text-xs text-brand-muted">{actionChoisie.aide}</p>
@@ -150,17 +175,24 @@ export function SuiviClient({
               <input
                 type="datetime-local"
                 value={dateReport}
-                onChange={(e) => setDateReport(e.target.value)}
+                min={maintenantLocal()}
+                onChange={(e) => {
+                  setDateReport(e.target.value);
+                  setErreur(null);
+                }}
                 className="h-11 rounded-xl border border-brand-line px-3 text-sm text-brand-ink outline-none focus:border-[color:var(--brand-blue-end)]"
               />
             </label>
           ) : null}
 
           <label className="flex flex-col gap-1.5 text-xs font-medium text-brand-muted">
-            {motifRequis ? "Motif (envoyé au commercial)" : "Commentaire (facultatif)"}
+            {motifRequis ? (commercial ? "Motif (envoyé au commercial)" : "Motif") : "Commentaire (facultatif)"}
             <textarea
               value={motif}
-              onChange={(e) => setMotif(e.target.value)}
+              onChange={(e) => {
+                setMotif(e.target.value);
+                setErreur(null);
+              }}
               maxLength={500}
               rows={3}
               placeholder={
@@ -189,14 +221,21 @@ export function SuiviClient({
             <button
               type="button"
               onClick={enregistrer}
-              disabled={!peutEnvoyer}
-              className="h-10 rounded-xl bg-brand-ink px-5 text-xs font-semibold text-white disabled:opacity-40"
+              disabled={enCours}
+              className="h-10 cursor-pointer rounded-xl bg-brand-ink px-5 text-xs font-semibold text-white disabled:cursor-wait disabled:opacity-60"
             >
-              {enCours ? "Envoi…" : "Notifier le commercial"}
+              {enCours ? "Envoi…" : commercial ? "Notifier le commercial" : "Enregistrer"}
             </button>
           </div>
         </div>
       ) : null}
     </div>
   );
+}
+
+/** Valeur « maintenant » au format d'un champ datetime-local (heure locale). */
+function maintenantLocal(): string {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
 }
