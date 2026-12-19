@@ -409,6 +409,17 @@ export function FicheClient({ id }: { id: string }) {
                   <CalendarIcon className="h-3.5 w-3.5" />
                   Client depuis {clientDepuisLibelle(profil.date_inscription)}
                 </span>
+                {/* Message de bienvenue automatique (WhatsappBienvenueClient côté backend) ;
+                    sinon le bouton WhatsApp ci-contre envoie le lien à la main. */}
+                <span
+                  className={`flex items-center gap-1.5 ${profil.bienvenue_whatsapp_envoye_le ? "text-emerald-600" : ""}`}
+                  title={profil.bienvenue_whatsapp_envoye_le ? undefined : "Utilisez le bouton WhatsApp pour lui envoyer le lien."}
+                >
+                  <WhatsAppIcon className="h-3.5 w-3.5" />
+                  {profil.bienvenue_whatsapp_envoye_le
+                    ? `Lien de l'app envoyé le ${new Date(profil.bienvenue_whatsapp_envoye_le).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" })}`
+                    : "Lien de l'app non envoyé"}
+                </span>
               </div>
             </div>
           </div>

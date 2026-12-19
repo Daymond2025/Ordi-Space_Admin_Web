@@ -606,6 +606,8 @@ export type ProfilClientDetail = {
   date_inscription: string;
   code_parrainage: string;
   solde_portefeuille: string;
+  /** Lien de l'app client envoyé automatiquement par WhatsApp à la création (null = pas envoyé). */
+  bienvenue_whatsapp_envoye_le?: string | null;
   user: {
     id: number;
     nom: string;
