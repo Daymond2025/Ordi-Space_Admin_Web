@@ -110,8 +110,8 @@ export default function QrCommercesListPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-rose-600 to-pink-700 rounded-2xl shadow-lg">
-        <div className="absolute inset-0 bg-black/10" />
+      <div className="relative overflow-hidden bg-gradient-brand-blue rounded-3xl">
+        
         <div className="relative px-8 py-7">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center border border-white/20">
@@ -121,7 +121,7 @@ export default function QrCommercesListPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-white">Commerces recrutés</h1>
-              <p className="text-rose-100 text-sm mt-0.5">Réseau de commerces physiques avec QR Ordi’Space</p>
+              <p className="text-white/80 text-sm mt-0.5">Réseau de commerces physiques avec QR Ordi’Space</p>
             </div>
           </div>
         </div>
@@ -139,7 +139,7 @@ export default function QrCommercesListPage() {
                 : 'text-gray-500 hover:text-gray-700'
             }`}
           >
-            {tab === 'liste' ? '☰ Liste' : '🗺️ Carte'}
+            {tab === 'liste' ? 'Liste' : 'Carte'}
           </button>
         ))}
       </div>

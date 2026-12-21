@@ -337,10 +337,10 @@ export function DashboardGeneral() {
           delai={60}
         />
         <CarteKpi
-          label="Chiffre d'affaires"
+          label="Encaissé (total)"
           valeur={donnees?.finance.chiffre_affaires_total ?? 0}
           formatter={enCfa}
-          sousLabel={donnees ? `${formaterPrix(donnees.finance.chiffre_affaires_mois)} CFA ce mois` : undefined}
+          sousLabel={donnees ? `${formaterPrix(donnees.finance.chiffre_affaires_mois)} CFA encaissés ce mois` : undefined}
           icone={CashIcon}
           gradient="bg-gradient-to-br from-amber-400 to-orange-500"
           pastille="bg-amber-50 text-amber-600"

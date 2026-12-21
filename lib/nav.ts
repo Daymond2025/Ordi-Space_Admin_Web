@@ -26,8 +26,8 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Dashboard", icon: DashboardIcon },
-  { href: "/operations", label: "Operations", icon: OperationsIcon, espace: "operations" },
+  { href: "/", label: "Tableau de bord", icon: DashboardIcon },
+  { href: "/operations", label: "Opérations", icon: OperationsIcon, espace: "operations" },
   { href: "/commandes", label: "Commandes", icon: BagIcon, espace: "commandes" },
   { href: "/clients", label: "Clients", icon: ClientsIcon, espace: "clients" },
   { href: "/commerciaux", label: "Commerciaux", icon: CommerciauxIcon, espace: "commerciaux" },
@@ -38,7 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/maintenance", label: "Maintenance", icon: MaintenanceServiceIcon, espace: "maintenance" },
   { href: "/coordinateurs", label: "Coordinateurs", icon: CoordinateursIcon, espace: "coordinateurs" },
   { href: "/finance", label: "Finance", icon: FinanceIcon, espace: "finance" },
-  { href: "/reports", label: "Reports", icon: ReportsIcon, espace: "reports" },
+  { href: "/reports", label: "Rapports", icon: ReportsIcon, espace: "reports" },
 ];
 
 export type SousElementSecondaire = {
@@ -94,7 +94,7 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
     ],
   },
   "/operations": {
-    titre: "Operations",
+    titre: "Opérations",
     rechercheLabel: "Recherche opérations",
     racine: { label: "Tableau de bord", href: "/operations" },
     groupes: [

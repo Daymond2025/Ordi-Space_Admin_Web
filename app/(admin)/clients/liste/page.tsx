@@ -205,7 +205,7 @@ export default function ListeClientsPage() {
   return (
     <div className="rounded-3xl border border-brand-line bg-white p-6 shadow-none">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-brand-ink">Les utilisateurs (clients)</h1>
+        <h1 className="text-xl font-bold text-brand-ink">Liste des clients</h1>
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -213,7 +213,7 @@ export default function ListeClientsPage() {
             className="flex h-10 items-center gap-1.5 rounded-full border border-[color:var(--brand-blue-end)]/40 px-4 text-sm font-semibold text-[color:var(--brand-blue-end)]"
           >
             <PlusIcon className="h-4 w-4" />
-            New Client
+            Nouveau client
           </button>
           <button
             type="button"
@@ -248,14 +248,14 @@ export default function ListeClientsPage() {
       {erreur ? <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-600">{erreur}</p> : null}
 
       <div className="mt-5 grid grid-cols-4 gap-4">
-        <StatCarte label="Total user" sousLabel="Depuis le début" valeur={stats?.total ?? "—"} icone={ClientsIcon} couleurIcone="bg-blue-50 text-[color:var(--brand-blue-end)]" />
-        <StatCarte label="Nouveau user" sousLabel="Cette semaine" valeur={stats?.nouveaux_semaine ?? "—"} icone={UserPlusIcon} couleurIcone="bg-blue-50 text-[color:var(--brand-blue-end)]" />
-        <StatCarte label="Total reçu" sousLabel="Clients enregistrés" valeur={stats?.total ?? "—"} icone={ClientsIcon} couleurIcone="bg-orange-50 text-orange-500" />
-        <StatCarte label="User en ligne" sousLabel="En ce moment" valeur={stats?.en_ligne ?? "—"} pointClignotant />
+        <StatCarte label="Total clients" sousLabel="Depuis le début" valeur={stats?.total ?? "—"} icone={ClientsIcon} couleurIcone="bg-blue-50 text-[color:var(--brand-blue-end)]" />
+        <StatCarte label="Nouveaux clients" sousLabel="7 derniers jours" valeur={stats?.nouveaux_semaine ?? "—"} icone={UserPlusIcon} couleurIcone="bg-blue-50 text-[color:var(--brand-blue-end)]" />
+        <StatCarte label="Clients acheteurs" sousLabel="Au moins une commande" valeur={stats?.acheteurs ?? "—"} icone={ClientsIcon} couleurIcone="bg-orange-50 text-orange-500" />
+        <StatCarte label="Clients en ligne" sousLabel="En ce moment" valeur={stats?.en_ligne ?? "—"} pointClignotant />
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <p className="text-sm font-bold text-brand-ink">Liste des utilisateurs</p>
+        <p className="text-sm font-bold text-brand-ink">Tous les clients</p>
         <div className="ml-auto flex flex-1 flex-wrap items-center justify-end gap-3">
           <input
             value={rechercheSaisie}

@@ -369,8 +369,8 @@ export default function QrTemplatesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-violet-600 to-purple-700 rounded-2xl shadow-lg">
-        <div className="absolute inset-0 bg-black/10" />
+      <div className="relative overflow-hidden bg-gradient-brand-blue rounded-3xl">
+        
         <div className="relative px-8 py-7 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center border border-white/20">

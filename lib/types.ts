@@ -354,6 +354,7 @@ export type StatsClients = {
   total: number;
   nouveaux_semaine: number;
   en_ligne: number;
+  acheteurs?: number;
 };
 
 // --- Tableau de bord Livreurs (admin/livreurs/tableau-de-bord) -----------
@@ -1495,4 +1496,125 @@ export type ProduitAssigne = {
 
 export type ProduitsAssignesCommercial = {
   produits: ProduitAssigne[];
+};
+
+// --- Recherche globale (GET /admin/recherche?q=) ------------------------------
+
+export type ResultatRecherche = {
+  id: number;
+  titre: string;
+  sous_titre: string | null;
+  statut: string | null;
+  montant: number | null;
+  lien: string;
+};
+
+export type GroupeRecherche =
+  | "commandes" | "clients" | "produits" | "commerciaux" | "fournisseurs"
+  | "livreurs" | "coordinateurs" | "revendeurs" | "recruteurs";
+
+export type ReponseRecherche = {
+  terme: string;
+  total: number;
+  groupes: Partial<Record<GroupeRecherche, ResultatRecherche[]>>;
+};
+
+export const LIBELLES_GROUPES_RECHERCHE: Record<GroupeRecherche, string> = {
+  commandes: "Commandes",
+  clients: "Clients",
+  produits: "Produits",
+  commerciaux: "Commerciaux",
+  fournisseurs: "Fournisseurs",
+  livreurs: "Livreurs",
+  coordinateurs: "Coordinateurs",
+  revendeurs: "Revendeurs",
+  recruteurs: "Recruteurs",
+};
+
+/** Libellé lisible d'un statut technique (commande, produit, compte). */
+export const LIBELLES_STATUTS: Record<string, string> = {
+  en_attente: "En attente",
+  validee: "Validée",
+  en_preparation: "En préparation",
+  en_livraison: "En livraison",
+  livree: "Livrée",
+  annulee: "Annulée",
+  reportee: "Reportée",
+  client_injoignable: "Client injoignable",
+  numero_incorrect: "Numéro incorrect",
+  valide: "Validé",
+  rejete: "Rejeté",
+  corrige: "Corrigé",
+  actif: "Actif",
+  suspendu: "Suspendu",
+  inactif: "Inactif",
+  supprime: "Supprimé",
+};
+
+export function libelleStatut(statut: string | null | undefined): string {
+  if (!statut) return "";
+  return LIBELLES_STATUTS[statut] ?? statut.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
+
+// --- Rapports (GET /admin/rapports) --------------------------------------------
+
+export type IndicateursRapport = {
+  commandes: number;
+  livrees: number;
+  annulees: number;
+  montant_commande: number;
+  montant_livre: number;
+  montant_encaisse: number;
+  panier_moyen: number;
+  taux_annulation: number;
+  taux_livraison: number;
+  nouveaux_clients: number;
+  produits_vendus?: number;
+  commission_commerciaux?: number;
+  clients_acheteurs?: number;
+};
+
+export type RapportAdmin = {
+  periode: { debut: string; fin: string; jours: number };
+  periode_precedente: { debut: string; fin: string };
+  indicateurs: IndicateursRapport;
+  precedent: IndicateursRapport;
+  par_statut: Record<string, number>;
+  evolution: {
+    granularite: "jour" | "mois";
+    points: { date: string; commandes: number; montant_commande: number; montant_livre: number }[];
+  };
+  top_produits: { produit_id: number; nom: string; quantite: number; montant: number }[];
+  par_categorie: { nom: string; quantite: number; montant: number }[];
+  par_ville: { nom: string; commandes: number; montant: number }[];
+  par_commercial: {
+    commercial_id: number | null;
+    nom: string;
+    est_ia: boolean;
+    commandes: number;
+    livrees: number;
+    annulees: number;
+    montant_livre: number;
+    commission: number;
+  }[];
+  par_origine: { nom: string; commandes: number; montant: number }[];
+};
+
+// --- Journal d'audit (GET /admin/journal-audit) --------------------------------
+
+export type EntreeJournalAudit = {
+  id: number;
+  date: string;
+  action: string;
+  entite: string | null;
+  details: string | null;
+  commande_id: number | null;
+  adresse_ip: string | null;
+  acteur: { id: number; nom: string; role: string } | null;
+  concerne: { id: number; nom: string; role: string } | null;
+};
+
+export type ReponseJournalAudit = {
+  actions: string[];
+  entrees: Pagination<EntreeJournalAudit>;
 };

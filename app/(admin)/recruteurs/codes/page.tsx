@@ -86,8 +86,8 @@ export default function QrCodesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl shadow-lg">
-        <div className="absolute inset-0 bg-black/10" />
+      <div className="relative overflow-hidden bg-gradient-brand-blue rounded-3xl">
+        
         <div className="relative px-8 py-7">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center border border-white/20">
@@ -97,7 +97,7 @@ export default function QrCodesPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-white">QR Codes</h1>
-              <p className="text-emerald-100 text-sm mt-0.5">Gestion et suivi de tous les QR codes Ordi’Space</p>
+              <p className="text-white/80 text-sm mt-0.5">Gestion et suivi de tous les QR codes Ordi’Space</p>
             </div>
           </div>
         </div>

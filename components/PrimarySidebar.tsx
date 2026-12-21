@@ -44,9 +44,14 @@ export function PrimarySidebar() {
       </nav>
 
       <div className="border-t border-brand-line px-3 py-4">
-        <Link href="/settings" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-brand-muted hover:bg-brand-line/60">
+        <Link
+          href="/settings"
+          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+            estActif("/settings") ? "bg-blue-50 text-[color:var(--brand-blue-end)]" : "text-brand-muted hover:bg-brand-line/60"
+          }`}
+        >
           <SettingsIcon className="h-5 w-5 shrink-0" />
-          Settings
+          Paramètres
         </Link>
       </div>
     </aside>

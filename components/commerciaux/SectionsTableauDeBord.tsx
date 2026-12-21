@@ -185,7 +185,7 @@ export function SectionCommissions({ token }: { token: string }) {
         <div>
           <p className="text-sm font-bold text-brand-ink">💰 Commissions des commerciaux</p>
           <p className="mt-0.5 text-[11px] text-brand-muted">
-            Internes : {formaterPrix(1000)} F par produit vendu · Indépendants : {formaterPrix(2500)} F par produit vendu (par défaut). Commission due dès la validation de la commande.
+            Internes : {formaterPrix(1000)} F par produit vendu · Indépendants : {formaterPrix(2500)} F par produit vendu (par défaut). Commission créditée quand la commande est livrée.
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">

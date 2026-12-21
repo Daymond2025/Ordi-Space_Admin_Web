@@ -8,13 +8,15 @@ import { formaterDate, LIBELLE_STATUT_COMPTE, STYLE_STATUT_COMPTE, type Administ
 import { NAV_ITEMS } from "@/lib/nav";
 import { ModaleAdministrateur } from "@/components/ModaleAdministrateur";
 import { ConnecteurClaude } from "@/components/ConnecteurClaude";
+import { JournalAudit } from "@/components/JournalAudit";
 import { PageHero } from "@/components/PageHero";
-import { PencilIcon, PlusIcon, SettingsIcon, ShieldCheckIcon, TrashIcon, UserAvatarIcon, UserPlusIcon } from "@/components/icons";
+import { ClockIcon, PencilIcon, PlusIcon, SettingsIcon, ShieldCheckIcon, TrashIcon, UserAvatarIcon, UserPlusIcon } from "@/components/icons";
 
 const ONGLETS = [
   { id: "compte", label: "Mon compte" },
   { id: "administrateurs", label: "Administrateurs" },
   { id: "claude", label: "Connecteur Claude" },
+  { id: "journal", label: "Journal d'audit" },
 ] as const;
 
 type Onglet = (typeof ONGLETS)[number]["id"];
@@ -273,14 +275,21 @@ export default function SettingsPage() {
   const { user } = useAuth();
   const [onglet, setOnglet] = useState<Onglet>("compte");
   const superAdmin = estSuperAdmin(user);
-  // « Administrateurs » et « Connecteur Claude » : super-admin uniquement.
+
+  // Lien direct vers un onglet : /settings?onglet=journal
+  useEffect(() => {
+    const demande = new URLSearchParams(window.location.search).get("onglet");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture unique de l'adresse au montage
+    if (demande && ONGLETS.some((o) => o.id === demande)) setOnglet(demande as Onglet);
+  }, []);
+  // « Administrateurs », « Connecteur Claude » et « Journal d'audit » : super-admin uniquement.
   const ongletsVisibles = ONGLETS.filter((o) => o.id === "compte" || superAdmin);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHero
         titre="Paramètres"
-        description="Votre compte et, si vous êtes super-admin, la gestion des autres administrateurs."
+        description="Votre compte et, si vous êtes super-admin, les administrateurs, le connecteur Claude et le journal d'audit."
         icone={SettingsIcon}
       />
 
@@ -299,6 +308,8 @@ export default function SettingsPage() {
                 <UserPlusIcon className="h-4 w-4" />
               ) : o.id === "claude" ? (
                 <ShieldCheckIcon className="h-4 w-4" />
+              ) : o.id === "journal" ? (
+                <ClockIcon className="h-4 w-4" />
               ) : (
                 <UserAvatarIcon className="h-4 w-4" />
               )}
@@ -308,7 +319,7 @@ export default function SettingsPage() {
         </div>
       ) : null}
 
-      {onglet === "compte" || !superAdmin ? <OngletMonCompte /> : onglet === "claude" ? <ConnecteurClaude /> : <OngletAdministrateurs />}
+      {onglet === "compte" || !superAdmin ? <OngletMonCompte /> : onglet === "claude" ? <ConnecteurClaude /> : onglet === "journal" ? <JournalAudit /> : <OngletAdministrateurs />}
     </div>
   );
 }

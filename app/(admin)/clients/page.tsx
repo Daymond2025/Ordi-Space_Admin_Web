@@ -165,7 +165,7 @@ export default function ClientsTableauDeBordPage() {
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
         <CarteKpi label="Total clients" valeur={String(clients.total)} sousLabel={`${clients.nouveaux_30j} nouveaux (30j)`} icone={ClientsIcon} theme="bleu" />
         <CarteKpi label="Clients en ligne" valeur={String(clients.en_ligne)} sousLabel="En ce moment" icone={UserPlusIcon} theme="emeraude" />
-        <CarteKpi label="Chiffre d'affaires" valeur={`${formaterPrix(commandes.chiffre_affaires)} FCFA`} sousLabel={`${commandes.total} commandes valides`} icone={CashIcon} theme="orange" />
+        <CarteKpi label="Montant commandé" valeur={`${formaterPrix(commandes.chiffre_affaires)} FCFA`} sousLabel={`${commandes.total} commandes, hors annulées`} icone={CashIcon} theme="orange" />
         <CarteKpi label="Garanties actives" valeur={String(garanties_actives)} icone={ShieldCheckIcon} theme="violet" />
         <CarteKpi label="Solde fidélité" valeur={`${formaterPrix(fidelite.solde_total)} FCFA`} sousLabel={`${fidelite.clients_avec_filleuls} parrain(s) actif(s)`} icone={GiftIconOutline} theme="ambre" />
         <CarteKpi label="Panier moyen" valeur={`${formaterPrix(commandes.total > 0 ? Math.round(commandes.chiffre_affaires / commandes.total) : 0)} FCFA`} icone={BagIcon} theme="ciel" />

@@ -111,6 +111,13 @@ export function GestionComptesTelephone({
   const [comptes, setComptes] = useState<CompteTelephone[] | null>(null);
   const [recherche, setRecherche] = useState("");
   const [rechercheAppliquee, setRechercheAppliquee] = useState("");
+
+  // Arrivée depuis la recherche globale (?recherche=…) : on pré-remplit le filtre.
+  useEffect(() => {
+    const initiale = new URLSearchParams(window.location.search).get("recherche");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture unique de l'adresse au montage
+    if (initiale) setRecherche(initiale);
+  }, []);
   const [filtre, setFiltre] = useState<"tous" | StatutCompte>("tous");
   const [creation, setCreation] = useState(false);
   const [edition, setEdition] = useState<CompteTelephone | null>(null);

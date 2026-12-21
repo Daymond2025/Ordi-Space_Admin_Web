@@ -2,9 +2,85 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType, type SVGProps } from "react";
 import { SECTIONS_SECONDAIRES, type GroupeSecondaire } from "@/lib/nav";
-import { ChevronDownIcon, ChevronLeftIcon, HomeIcon } from "./icons";
+import {
+  BagIcon,
+  CashIcon,
+  ChatIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ClientsIcon,
+  DownloadIcon,
+  FinanceIcon,
+  FournisseursIcon,
+  GiftIconOutline,
+  GraduationCapIcon,
+  HelpCircleIcon,
+  HomeIcon,
+  ImagePlaceholderIcon,
+  MaintenanceServiceIcon,
+  OperationsIcon,
+  PhoneIcon,
+  RecruteursIcon,
+  SearchIcon,
+  ShieldCheckIcon,
+  TicketIcon,
+  TrendUpIcon,
+  TriangleAlerteIcon,
+  UserAvatarIcon,
+} from "./icons";
+
+type Icone = ComponentType<SVGProps<SVGSVGElement>>;
+
+// Une icône par type d'écran, d'après le dernier segment de l'adresse — la
+// racine de chaque section (tableau de bord) garde la maison.
+const ICONES_PAR_SEGMENT: Record<string, Icone> = {
+  liste: ClientsIcon,
+  import: DownloadIcon,
+  consultation: SearchIcon,
+  fidelite: GiftIconOutline,
+  reclamations: TriangleAlerteIcon,
+  privileges: TicketIcon,
+  garantix: ShieldCheckIcon,
+  contenu: GraduationCapIcon,
+  formations: GraduationCapIcon,
+  "declarations-panne": MaintenanceServiceIcon,
+  maintenance: MaintenanceServiceIcon,
+  techniciens: UserAvatarIcon,
+  assistance: HelpCircleIcon,
+  "aide-rapide": ChatIcon,
+  "reponses-rapides": ChatIcon,
+  produits: BagIcon,
+  categories: OperationsIcon,
+  performance: TrendUpIcon,
+  retraits: CashIcon,
+  contact: PhoneIcon,
+  commandes: BagIcon,
+  comptes: UserAvatarIcon,
+  agents: TrendUpIcon,
+  commerces: FournisseursIcon,
+  codes: RecruteursIcon,
+  lots: DownloadIcon,
+  templates: ImagePlaceholderIcon,
+  finance: FinanceIcon,
+};
+
+/** Clé d'icône : dernier segment de l'adresse, ou « racine » pour le tableau de bord d'une section. */
+function segmentIcone(href: string): string {
+  const segments = href.split("/").filter(Boolean);
+  if (segments.length <= 1) return segments[0] === "finance" ? "finance" : "racine";
+  return segments[segments.length - 1];
+}
+
+function IconeLien({ href, className }: { href: string; className: string }) {
+  const segment = segmentIcone(href);
+  if (segment in ICONES_PAR_SEGMENT) {
+    const Composant = ICONES_PAR_SEGMENT[segment];
+    return <Composant className={className} />;
+  }
+  return <HomeIcon className={className} />;
+}
 
 function trouverSection(pathname: string) {
   const racine = "/" + (pathname.split("/")[1] ?? "");
@@ -29,7 +105,7 @@ function LienSecondaire({ href, label, actif }: { href: string; label: string; a
       }`}
     >
       <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${actif ? "bg-white/25" : "bg-blue-50"}`}>
-        <HomeIcon className={`h-4 w-4 ${actif ? "text-white" : "text-[color:var(--brand-blue-end)]"}`} />
+        <IconeLien href={href} className={`h-4 w-4 ${actif ? "text-white" : "text-[color:var(--brand-blue-end)]"}`} />
       </span>
       {label}
     </Link>
