@@ -10,6 +10,14 @@ export type ListboxOption = {
   icon?: ComponentType<SVGProps<SVGSVGElement>>;
 };
 
+/** Au-delà, un champ de recherche s'affiche en haut de la liste (ex. les ~450 lieux de livraison). */
+const SEUIL_RECHERCHE = 15;
+
+/** Comparaison insensible à la casse et aux accents (« seguela » trouve « Séguéla »). */
+function normaliser(texte: string): string {
+  return texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
 export function Listbox({
   value,
   onChange,
@@ -25,6 +33,7 @@ export function Listbox({
 }) {
   const [ouvert, setOuvert] = useState(false);
   const [monte, setMonte] = useState(false);
+  const [recherche, setRecherche] = useState("");
   const conteneurRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -52,13 +61,20 @@ export function Listbox({
   }, [ouvert]);
 
   const selectionne = options.find((o) => o.value === value);
+  const avecRecherche = options.length > SEUIL_RECHERCHE;
+  const terme = normaliser(recherche.trim());
+  const visibles = terme ? options.filter((o) => normaliser(o.label).includes(terme)) : options;
   const IconeSelectionnee = selectionne?.icon;
 
   return (
     <div ref={conteneurRef} className={`relative ${wrapperClassName}`}>
       <button
         type="button"
-        onClick={() => setOuvert((v) => !v)}
+        onClick={() => {
+          // Chaque ouverture repart d'une recherche vide.
+          setRecherche("");
+          setOuvert((v) => !v);
+        }}
         className={`flex h-11 w-full items-center gap-2.5 rounded-xl border bg-white px-3.5 text-left text-sm transition-colors ${
           ouvert ? "border-[color:var(--brand-blue-end)] ring-2 ring-[color:var(--brand-blue-end)]/15" : "border-brand-line hover:border-brand-ink/30"
         }`}
@@ -78,8 +94,18 @@ export function Listbox({
             monte ? "scale-100 opacity-100" : "scale-95 opacity-0"
           }`}
         >
+          {avecRecherche ? (
+            <input
+              type="search"
+              autoFocus
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Rechercher…"
+              className="mb-1.5 h-10 w-full rounded-xl border border-brand-line px-3 text-sm text-brand-ink outline-none focus:border-[color:var(--brand-blue-end)]"
+            />
+          ) : null}
           <div className="max-h-64 overflow-y-auto">
-            {options.map((option) => {
+            {visibles.map((option) => {
               const OptionIcone = option.icon;
               const actif = option.value === value;
               return (
@@ -107,7 +133,7 @@ export function Listbox({
                 </button>
               );
             })}
-            {options.length === 0 ? <p className="px-3 py-2.5 text-sm text-brand-muted">Aucune option.</p> : null}
+            {visibles.length === 0 ? <p className="px-3 py-2.5 text-sm text-brand-muted">{terme ? "Aucun résultat." : "Aucune option."}</p> : null}
           </div>
         </div>
       ) : null}
