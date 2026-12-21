@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
@@ -35,9 +36,11 @@ import {
   LivreursIcon,
   MailIcon,
   ShieldCheckIcon,
+  TrashIcon,
   UserAvatarIcon,
 } from "@/components/icons";
 import { Listbox } from "@/components/Listbox";
+import { ModaleSuppressionCommande } from "@/components/ModaleSuppressionCommande";
 import { useRetour } from "@/lib/navigation";
 import { SuiviClient } from "./SuiviClient";
 import { CarteDateLivraison } from "./CarteDateLivraison";
@@ -110,8 +113,9 @@ const ORDRE_STATUT: Record<StatutCommande, number> = {
   numero_incorrect: 0,
 };
 
-// Les statuts de suivi du client passent par le panneau « Suivi du client » (motif, date de report).
-const STATUTS_SUIVI_CLIENT: StatutCommande[] = ["reportee", "client_injoignable", "numero_incorrect"];
+// Les statuts de suivi du client et l'annulation passent par le panneau « Suivi du client »
+// (motif envoyé au commercial, date de report).
+const STATUTS_SUIVI_CLIENT: StatutCommande[] = ["reportee", "client_injoignable", "numero_incorrect", "annulee"];
 
 const OPTIONS_STATUT = (Object.keys(LIBELLE_STATUT_COMMANDE) as StatutCommande[]).filter((s) => !STATUTS_SUIVI_CLIENT.includes(s)).map((s) => ({
   value: s,
@@ -183,6 +187,8 @@ export function CommandeDetail({ id }: { id: string }) {
   const [statutChoisi, setStatutChoisi] = useState<StatutCommande | "">("");
   const [livreurChoisi, setLivreurChoisi] = useState("");
   const [paiementOuvert, setPaiementOuvert] = useState(false);
+  const [suppressionOuverte, setSuppressionOuverte] = useState(false);
+  const router = useRouter();
   // La page est ouverte depuis plusieurs sections (commandes, livreurs, fiche client, commercial…) : retour à la page d'origine.
   const retour = useRetour("/commandes");
 
@@ -568,7 +574,14 @@ export function CommandeDetail({ id }: { id: string }) {
         </div>
 
         {commande.statut_commande === "annulee" ? (
-          <div className="mt-6 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600">Cette commande a été annulée.</div>
+          <div className="mt-6 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600">
+            Cette commande a été annulée.
+            {commande.motif_statut ? (
+              <span className="mt-0.5 block whitespace-pre-line text-rose-700">
+                <span className="font-semibold">Motif :</span> {commande.motif_statut}
+              </span>
+            ) : null}
+          </div>
         ) : (
           <div className="mt-10 flex items-start overflow-x-auto pb-2">
             {etapes.map((etape, i) => {
@@ -748,6 +761,31 @@ export function CommandeDetail({ id }: { id: string }) {
           <p className="text-sm text-brand-muted">Aucune action enregistrée pour cette commande.</p>
         )}
       </div>
+
+      {/* Commandes de test, d'étude… : suppression définitive (irréversible). */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-rose-100 bg-white p-6">
+        <div>
+          <p className="text-sm font-bold text-brand-ink">Supprimer la commande</p>
+          <p className="text-xs text-brand-muted">Pour les commandes de test ou d&apos;étude : la commande est effacée définitivement.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSuppressionOuverte(true)}
+          className="flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+        >
+          <TrashIcon className="h-4 w-4" />
+          Supprimer définitivement
+        </button>
+      </div>
+
+      {suppressionOuverte && token ? (
+        <ModaleSuppressionCommande
+          commande={{ id: commande.id, nom_produit: commande.lignes[0]?.produit?.nom_produit ?? null }}
+          token={token}
+          onFermer={() => setSuppressionOuverte(false)}
+          onSupprimee={() => router.replace("/commandes")}
+        />
+      ) : null}
     </div>
   );
 }

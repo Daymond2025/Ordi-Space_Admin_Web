@@ -1248,6 +1248,13 @@ export type CommandeCentrale = {
   vendeur_id: number | null;
   source: "manuelle" | "whatsapp" | "qr" | null;
   livreur: string | null;
+  /** Date et lieu de livraison (null pour une commande 100 % numérique). */
+  livraison?: {
+    date_prevue: string | null;
+    date_effective: string | null;
+    localite: string | null;
+    precision: string | null;
+  } | null;
   statut_paiement: string | null;
   /** Confirmation payée en ligne (page acheteur), s'il y en a une. */
   confirmation: { montant: number; statut: string; date: string | null } | null;

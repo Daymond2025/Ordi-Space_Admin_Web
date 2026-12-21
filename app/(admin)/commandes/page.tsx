@@ -14,7 +14,8 @@ import {
   type ReponseCommandesCentrales,
   type StatutCommandeCentrale,
 } from "@/lib/types";
-import { BagIcon, CheckIcon, ChevronRightIcon, ImagePlaceholderIcon, SearchIcon, ShieldCheckIcon } from "@/components/icons";
+import { BagIcon, CheckIcon, ChevronRightIcon, ImagePlaceholderIcon, SearchIcon, ShieldCheckIcon, TrashIcon } from "@/components/icons";
+import { ModaleSuppressionCommande } from "@/components/ModaleSuppressionCommande";
 import { PageHero } from "@/components/PageHero";
 
 const ONGLETS: { id: StatutCommandeCentrale | "toutes"; label: string }[] = [
@@ -62,6 +63,53 @@ function libelleOrigine(c: CommandeCentrale): { titre: string; detail: string | 
   return { titre: c.canal ?? "Directe", detail: c.commercial ? `Par ${c.commercial}` : null };
 }
 
+const JOUR = 24 * 60 * 60 * 1000;
+
+/** Date de livraison de la ligne : prévue (ou effective si livrée) et son échéance en clair. */
+function echeanceLivraison(c: CommandeCentrale): { date: string | null; pastille: { texte: string; classe: string } | null } {
+  const l = c.livraison;
+  if (!l) return { date: null, pastille: null };
+  if (c.statut_commande === "livree") {
+    return { date: l.date_effective ?? l.date_prevue, pastille: { texte: "Livrée", classe: "bg-emerald-50 text-emerald-700" } };
+  }
+  if (!l.date_prevue) return { date: null, pastille: null };
+  if (c.statut_commande === "annulee") return { date: l.date_prevue, pastille: null };
+  const jours = Math.round((debutJour(new Date(l.date_prevue)) - debutJour(new Date())) / JOUR);
+  const pastille =
+    jours < 0
+      ? { texte: `En retard de ${-jours} j`, classe: "bg-rose-50 text-rose-600" }
+      : jours === 0
+        ? { texte: "Aujourd'hui", classe: "bg-orange-50 text-orange-700" }
+        : jours === 1
+          ? { texte: "Demain", classe: "bg-violet-50 text-violet-700" }
+          : { texte: `Dans ${jours} j`, classe: "bg-blue-50 text-blue-700" };
+  return { date: l.date_prevue, pastille };
+}
+
+function debutJour(d: Date): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/** Cellule « Date et lieu de livraison » de la liste. */
+function CelluleLivraison({ c }: { c: CommandeCentrale }) {
+  if (!c.livraison) return <p className="text-xs text-brand-muted">Produit numérique</p>;
+  const { date, pastille } = echeanceLivraison(c);
+  return (
+    <>
+      <p className="whitespace-nowrap font-semibold text-brand-ink">{date ? formaterDateHeure(date) : "Dès que possible"}</p>
+      {pastille ? (
+        <span className={`mt-0.5 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${pastille.classe}`}>{pastille.texte}</span>
+      ) : null}
+      <p className="mt-0.5 font-medium text-brand-ink">{c.livraison.localite ?? "Lieu non précisé"}</p>
+      {c.livraison.precision ? (
+        <p className="line-clamp-1 max-w-[13rem] text-[11px] text-brand-muted" title={c.livraison.precision}>
+          {c.livraison.precision}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Onglet "Commandes" — toutes les commandes de la plateforme au même endroit
  * (GET /admin/commandes), quelle que soit leur origine : app client, commercial,
@@ -83,6 +131,7 @@ export default function CommandesPage() {
   const [aConfirmer, setAConfirmer] = useState<number | null>(null);
   const [enCours, setEnCours] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [aSupprimer, setASupprimer] = useState<CommandeCentrale | null>(null);
 
   const charger = useCallback(
     (jeton: string, annule: () => boolean = () => false) => {
@@ -231,6 +280,7 @@ export default function CommandesPage() {
                   <th className="px-4 py-3">Commande</th>
                   <th className="px-3 py-3">Produit</th>
                   <th className="px-3 py-3">Client</th>
+                  <th className="px-3 py-3">Date et lieu de livraison</th>
                   <th className="px-3 py-3 text-right">Total à payer</th>
                   <th className="px-3 py-3">Origine</th>
                   <th className="px-3 py-3">Statut</th>
@@ -280,6 +330,9 @@ export default function CommandesPage() {
                         <p className="font-semibold text-brand-ink">{c.client || "Client"}</p>
                         <p className="text-xs text-brand-muted">{c.client_telephone}</p>
                       </td>
+                      <td className="min-w-[11rem] px-3 py-3">
+                        <CelluleLivraison c={c} />
+                      </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">
                         <p className="font-extrabold text-brand-ink">{formaterPrix(c.total_a_payer)} F</p>
                         {c.confirmation && c.confirmation.statut === "confirme" ? (
@@ -317,6 +370,7 @@ export default function CommandesPage() {
                       </td>
                       {/* Les actions ne doivent pas ouvrir la fiche. */}
                       <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-2">
                         {c.statut_commande === "en_attente" ? (
                           aConfirmer === c.id ? (
                             <div className="flex justify-end gap-2">
@@ -355,6 +409,16 @@ export default function CommandesPage() {
                             <ChevronRightIcon className="h-3.5 w-3.5" />
                           </Link>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setASupprimer(c)}
+                          title="Supprimer définitivement"
+                          aria-label={`Supprimer définitivement la commande n°${c.id}`}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-line text-brand-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <TrashIcon className="h-3.5 w-3.5" />
+                        </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -388,6 +452,19 @@ export default function CommandesPage() {
           ) : null}
         </>
       )}
+
+      {aSupprimer && token ? (
+        <ModaleSuppressionCommande
+          commande={aSupprimer}
+          token={token}
+          onFermer={() => setASupprimer(null)}
+          onSupprimee={() => {
+            setMessage(`Commande n°${aSupprimer.id} supprimée définitivement.`);
+            setASupprimer(null);
+            void charger(token);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

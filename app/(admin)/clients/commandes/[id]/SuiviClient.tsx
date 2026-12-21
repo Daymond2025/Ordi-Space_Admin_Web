@@ -4,7 +4,7 @@ import { useState } from "react";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { formaterDateHeure, type CommandeDetailAdmin } from "@/lib/types";
 
-type Action = "client_injoignable" | "numero_incorrect" | "reportee" | "en_attente";
+type Action = "client_injoignable" | "numero_incorrect" | "reportee" | "en_attente" | "annulee";
 
 const ACTIONS: { valeur: Action; libelle: string; aide: string; style: string }[] = [
   {
@@ -31,12 +31,21 @@ const ACTIONS: { valeur: Action; libelle: string; aide: string; style: string }[
     aide: "Le client a été joint : la commande revient en attente de traitement. Le commercial est notifié.",
     style: "border-emerald-200 bg-emerald-50 text-emerald-700",
   },
+  {
+    valeur: "annulee",
+    libelle: "Annuler la commande",
+    aide: "La commande est annulée : le stock revient au catalogue, la commission éventuellement créditée est reprise, et le commercial est notifié avec le motif.",
+    style: "border-rose-300 bg-rose-50 text-rose-700",
+  },
 ];
 
 const STATUTS_SUIVI = ["client_injoignable", "numero_incorrect", "reportee"];
 
 /** Statuts depuis lesquels on peut encore joindre le client (avant la livraison). */
 const STATUTS_JOIGNABLES = ["en_attente", "validee", "en_preparation", "reportee", "client_injoignable", "numero_incorrect"];
+
+/** Une fois la commande partie en livraison (ou livrée), seule l'annulation reste possible ici. */
+const STATUTS_ANNULABLES_SEULEMENT = ["en_livraison", "livree"];
 
 /**
  * Suivi du client depuis le détail commande : après l'appel du client, l'admin
@@ -64,9 +73,13 @@ export function SuiviClient({
   const enSuivi = STATUTS_SUIVI.includes(statut);
   const joignable = STATUTS_JOIGNABLES.includes(statut);
 
-  if (!joignable && !enSuivi) return null;
+  const annulableSeulement = STATUTS_ANNULABLES_SEULEMENT.includes(statut);
 
-  const actions = ACTIONS.filter((a) => a.valeur !== statut && (a.valeur !== "en_attente" || enSuivi));
+  if (!joignable && !enSuivi && !annulableSeulement) return null;
+
+  const actions = annulableSeulement
+    ? ACTIONS.filter((a) => a.valeur === "annulee")
+    : ACTIONS.filter((a) => a.valeur !== statut && (a.valeur !== "en_attente" || enSuivi));
   const actionChoisie = ACTIONS.find((a) => a.valeur === action) ?? null;
   const dateRequise = action === "reportee";
   const motifRequis = action !== null && action !== "en_attente";
@@ -112,7 +125,8 @@ export function SuiviClient({
       setAction(null);
       setMotif("");
       setDateReport("");
-      setSucces(nomCommercial ? `${nomCommercial} a été notifié.` : "Suivi du client enregistré.");
+      const fait = action === "annulee" ? "Commande annulée." : "Suivi du client enregistré.";
+      setSucces(nomCommercial ? `${action === "annulee" ? "Commande annulée : " : ""}${nomCommercial} a été notifié.` : fait);
       onEnregistre();
     } catch (e) {
       setErreur(e instanceof ApiRequestError ? e.message : "Impossible d'enregistrer le suivi du client.");
@@ -127,7 +141,7 @@ export function SuiviClient({
         <div>
           <p className="text-sm font-bold text-brand-ink">Suivi du client</p>
           <p className="text-xs text-brand-muted">
-            Après avoir appelé le client, consignez le résultat
+            Après avoir appelé le client, consignez le résultat (ou annulez la commande)
             {nomCommercial ? ` : le commercial ${nomCommercial} est notifié.` : commande.commercial ? "." : " (commande sans commercial à notifier)."}
           </p>
         </div>
@@ -202,7 +216,9 @@ export function SuiviClient({
                     ? "Ex. : le client est en déplacement jusqu'à jeudi"
                     : action === "numero_incorrect"
                       ? "Ex. : le numéro appartient à une autre personne"
-                      : "Ex. : client joint, livraison confirmée"
+                      : action === "annulee"
+                        ? "Ex. : le client a renoncé à son achat"
+                        : "Ex. : client joint, livraison confirmée"
               }
               className="rounded-xl border border-brand-line px-3 py-2 text-sm text-brand-ink outline-none focus:border-[color:var(--brand-blue-end)]"
             />
@@ -216,15 +232,25 @@ export function SuiviClient({
               onClick={() => setAction(null)}
               className="h-10 rounded-xl border border-brand-line px-4 text-xs font-semibold text-brand-ink"
             >
-              Annuler
+              Fermer
             </button>
             <button
               type="button"
               onClick={enregistrer}
               disabled={enCours}
-              className="h-10 cursor-pointer rounded-xl bg-brand-ink px-5 text-xs font-semibold text-white disabled:cursor-wait disabled:opacity-60"
+              className={`h-10 cursor-pointer rounded-xl px-5 text-xs font-semibold text-white disabled:cursor-wait disabled:opacity-60 ${
+                action === "annulee" ? "bg-rose-600" : "bg-brand-ink"
+              }`}
             >
-              {enCours ? "Envoi…" : commercial ? "Notifier le commercial" : "Enregistrer"}
+              {enCours
+                ? "Envoi…"
+                : action === "annulee"
+                  ? commercial
+                    ? "Annuler et notifier le commercial"
+                    : "Annuler la commande"
+                  : commercial
+                    ? "Notifier le commercial"
+                    : "Enregistrer"}
             </button>
           </div>
         </div>
