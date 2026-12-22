@@ -2,10 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ComponentType, type SVGProps } from "react";
+import { useState, type ComponentType, type SVGProps } from "react";
 import { SECTIONS_SECONDAIRES, type GroupeSecondaire } from "@/lib/nav";
+import { useAuth } from "@/context/AuthContext";
+import { useDroitsStock, type DroitsStock, type PageStock } from "@/lib/stock";
 import {
   BagIcon,
+  ClockIcon,
+  ReportsIcon,
+  SendIcon,
+  SettingsIcon,
+  TransfertIcon,
   CashIcon,
   ChatIcon,
   ChevronDownIcon,
@@ -64,12 +71,22 @@ const ICONES_PAR_SEGMENT: Record<string, Icone> = {
   lots: DownloadIcon,
   templates: ImagePlaceholderIcon,
   finance: FinanceIcon,
+  entrees: DownloadIcon,
+  transferts: TransfertIcon,
+  sorties: SendIcon,
+  "sous-traitance": FournisseursIcon,
+  declarations: TriangleAlerteIcon,
+  marges: CashIcon,
+  statistiques: ReportsIcon,
+  journal: ClockIcon,
+  parametres: SettingsIcon,
 };
 
 /** Clé d'icône : dernier segment de l'adresse, ou « racine » pour le tableau de bord d'une section. */
 function segmentIcone(href: string): string {
   const segments = href.split("/").filter(Boolean);
   if (segments.length <= 1) return segments[0] === "finance" ? "finance" : "racine";
+  if (segments[0] === "stock" && segments[1] === "produits") return "produits";
   return segments[segments.length - 1];
 }
 
@@ -95,7 +112,30 @@ function groupeContientPageActive(groupe: GroupeSecondaire, pathname: string) {
   return groupe.elements.some((element) => estActif(pathname, element.href));
 }
 
-function LienSecondaire({ href, label, actif }: { href: string; label: string; actif: boolean }) {
+// Module Stock : chaque lien n'apparaît que pour les rôles qui y ont droit ; compteur rouge des éléments en attente.
+const PAGES_STOCK: Record<string, PageStock> = {
+  "/stock": "tableau_de_bord",
+  "/stock/produits": "produits",
+  "/stock/entrees": "entrees",
+  "/stock/transferts": "transferts",
+  "/stock/sorties": "sorties",
+  "/stock/sous-traitance": "sous_traitance",
+  "/stock/declarations": "declarations",
+  "/stock/marges": "marges",
+  "/stock/statistiques": "statistiques",
+  "/stock/journal": "journal",
+  "/stock/parametres": "parametres",
+};
+
+function compteurStock(href: string, droits: DroitsStock | null): number | undefined {
+  if (!droits) return undefined;
+  if (href === "/stock/entrees") return droits.compteurs.entrees;
+  if (href === "/stock/transferts") return droits.compteurs.transferts;
+  if (href === "/stock/declarations") return droits.compteurs.declarations;
+  return undefined;
+}
+
+function LienSecondaire({ href, label, actif, badge }: { href: string; label: string; actif: boolean; badge?: number }) {
   return (
     <Link
       href={href}
@@ -107,25 +147,41 @@ function LienSecondaire({ href, label, actif }: { href: string; label: string; a
       <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${actif ? "bg-white/25" : "bg-blue-50"}`}>
         <IconeLien href={href} className={`h-4 w-4 ${actif ? "text-white" : "text-[color:var(--brand-blue-end)]"}`} />
       </span>
-      {label}
+      <span className="flex-1">{label}</span>
+      {badge ? <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">{badge}</span> : null}
     </Link>
   );
 }
 
 export function SecondarySidebar() {
   const pathname = usePathname();
-  const section = trouverSection(pathname);
+  const sectionBrute = trouverSection(pathname);
+  const { token } = useAuth();
+  const estStock = pathname === "/stock" || pathname.startsWith("/stock/");
+  const droitsStock = useDroitsStock(estStock ? token : null);
+  const section =
+    estStock && sectionBrute
+      ? {
+          ...sectionBrute,
+          groupes: sectionBrute.groupes
+            .map((g) => ({ ...g, elements: g.elements.filter((e) => !droitsStock || droitsStock.pages.includes(PAGES_STOCK[e.href])) }))
+            .filter((g) => g.elements.length > 0),
+        }
+      : sectionBrute;
   const [visible, setVisible] = useState(true);
   const [groupesOuverts, setGroupesOuverts] = useState<string[]>([]);
 
   // Réaffiche le panneau et ouvre le groupe de la page courante à chaque
-  // changement d'entité ou de route.
-  useEffect(() => {
+  // changement de route (ajustement pendant le rendu, sans effet).
+  const [routeVue, setRouteVue] = useState<string | null>(null);
+  if (routeVue !== pathname) {
+    setRouteVue(pathname);
     setVisible(true);
-    if (!section) return;
-    const groupeActif = section.groupes.find((g) => groupeContientPageActive(g, pathname));
-    setGroupesOuverts(groupeActif ? [groupeActif.label] : []);
-  }, [section, pathname]);
+    if (section) {
+      const groupeActif = section.groupes.find((g) => groupeContientPageActive(g, pathname));
+      setGroupesOuverts(estStock ? section.groupes.map((g) => g.label) : groupeActif ? [groupeActif.label] : []);
+    }
+  }
 
   if (!section) return null;
 
@@ -180,7 +236,12 @@ export function SecondarySidebar() {
                   <ul className="mt-1 flex flex-col gap-1">
                     {groupe.elements.map((element) => (
                       <li key={element.href}>
-                        <LienSecondaire href={element.href} label={element.label} actif={estActif(pathname, element.href)} />
+                        <LienSecondaire
+                          href={element.href}
+                          label={element.label}
+                          actif={estActif(pathname, element.href)}
+                          badge={estStock ? compteurStock(element.href, droitsStock) : undefined}
+                        />
                       </li>
                     ))}
                   </ul>

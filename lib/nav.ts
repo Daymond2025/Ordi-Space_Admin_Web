@@ -14,6 +14,7 @@ import {
   RecruteursIcon,
   RevendeursIcon,
   ReportsIcon,
+  StockIcon,
 } from "@/components/icons";
 
 export type NavItem = {
@@ -37,6 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/recruteurs", label: "Recruteurs", icon: RecruteursIcon, espace: "recruteurs" },
   { href: "/maintenance", label: "Maintenance", icon: MaintenanceServiceIcon, espace: "maintenance" },
   { href: "/coordinateurs", label: "Coordinateurs", icon: CoordinateursIcon, espace: "coordinateurs" },
+  { href: "/stock", label: "Stock", icon: StockIcon, espace: "stock" },
   { href: "/finance", label: "Finance", icon: FinanceIcon, espace: "finance" },
   { href: "/reports", label: "Rapports", icon: ReportsIcon, espace: "reports" },
 ];
@@ -110,6 +112,35 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
   // Miroir opérationnel de l'app Coordinateur — construit sous-espace par
   // sous-espace (fournisseurs, livreurs, commerciaux, catalogue déjà faits ;
   // réclamations vit ici puisqu'elle couvre 5 entités, pas que les clients).
+  // Module Stock (cahier des écrans du 21/12/2026) : chaque page est filtrée selon le rôle
+  // de stock (DG, gestionnaire, coordinateur, responsable de point relais) par StockSecondaire.
+  "/stock": {
+    titre: "Stock",
+    rechercheLabel: "Recherche stock",
+    racine: { label: "Tableau de bord", href: "/stock" },
+    groupes: [
+      {
+        label: "Mouvements",
+        elements: [
+          { label: "Produits", href: "/stock/produits" },
+          { label: "Entrées", href: "/stock/entrees" },
+          { label: "Transferts", href: "/stock/transferts" },
+          { label: "Sorties et retours", href: "/stock/sorties" },
+          { label: "Sous-traitance", href: "/stock/sous-traitance" },
+          { label: "Déclarations et inventaire", href: "/stock/declarations" },
+        ],
+      },
+      {
+        label: "Pilotage",
+        elements: [
+          { label: "Marge par produit", href: "/stock/marges" },
+          { label: "Statistiques", href: "/stock/statistiques" },
+          { label: "Journal", href: "/stock/journal" },
+          { label: "Paramètres", href: "/stock/parametres" },
+        ],
+      },
+    ],
+  },
   "/coordinateurs": {
     titre: "Espace Coordinateur",
     rechercheLabel: "Recherche espace coordinateur",
