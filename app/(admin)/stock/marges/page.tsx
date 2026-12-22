@@ -14,14 +14,15 @@ type LigneColis = {
   circuit: string;
   type_transaction: string;
   prix_vente: number;
-  prix_achat: number;
+  prix_achat: number | null;
   total_couts: number;
-  marge_reelle: number;
+  marge_reelle: number | null;
   marge_pct: number | null;
   alerte: "negative" | "faible" | null;
+  origine: "reprise" | "catalogue" | null;
 };
 type Reponse = {
-  totaux: { colis: number; chiffre_affaires: number; achats: number; couts: number; marge: number | null; marge_pct: number | null };
+  totaux: { colis: number; chiffre_affaires: number; achats: number; couts: number; marge: number | null; marge_pct: number | null; colis_sans_marge: number };
   seuil_marge_faible: number;
   colis: Pagine<LigneColis>;
 };
@@ -69,6 +70,9 @@ function Liste() {
         <CarteChiffre titre="Coûts" valeur={<Montant v={t?.colis ? t.couts : null} />} ton="orange" />
         <CarteChiffre titre="Marge réelle" valeur={<Montant v={t?.marge ?? null} />} sous={t?.marge_pct !== null && t?.marge_pct !== undefined ? pct(t.marge_pct) : undefined} ton="vert" />
       </div>
+      {t && t.colis_sans_marge > 0 ? (
+        <p className="text-xs text-brand-muted">{t.colis_sans_marge} colis sans prix d’achat connu : comptés dans le chiffre d’affaires, pas dans la marge.</p>
+      ) : null}
       <Erreur message={erreur} />
       {!charge ? (
         <p className="py-10 text-center text-sm text-brand-muted">Chargement…</p>
@@ -82,7 +86,15 @@ function Liste() {
           colonnes={[
             { titre: "Livré le", rendu: (l) => dateJ(l.date_livraison) },
             { titre: "Commande", rendu: (l) => `#${l.commande_id}` },
-            { titre: "Produit", rendu: (l) => <span className="font-semibold">{l.produit}</span> },
+            {
+              titre: "Produit",
+              rendu: (l) => (
+                <span>
+                  <span className="font-semibold">{l.produit}</span>
+                  {l.origine === "reprise" ? <span className="block text-[11px] text-brand-muted">Historique repris</span> : l.origine === "catalogue" ? <span className="block text-[11px] text-brand-muted">Vendu hors stock identifié</span> : null}
+                </span>
+              ),
+            },
             { titre: "Circuit", rendu: (l) => <Badge ton="gris">{CIRCUITS[l.circuit] ?? l.circuit}</Badge> },
             { titre: "Type", rendu: (l) => libelleType(l.type_transaction) },
             { titre: "Prix de vente", classe: "text-right", rendu: (l) => <Montant v={l.prix_vente} /> },
@@ -92,7 +104,7 @@ function Liste() {
               titre: "Marge réelle",
               classe: "text-right",
               rendu: (l) => (
-                <span className={l.marge_reelle < 0 ? "font-bold text-red-600" : "font-bold"}>
+                <span className={l.marge_reelle !== null && l.marge_reelle < 0 ? "font-bold text-red-600" : "font-bold"}>
                   <Montant v={l.marge_reelle} />
                   <span className="block text-xs font-normal text-brand-muted">{pct(l.marge_pct)}</span>
                 </span>

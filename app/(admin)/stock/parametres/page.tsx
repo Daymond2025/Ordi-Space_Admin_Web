@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
-import { fcfa, invaliderOptionsStock, LIBELLES_ROLES, useOptionsStock, type RoleStock } from "@/lib/stock";
+import { dateHeure, fcfa, invaliderOptionsStock, LIBELLES_ROLES, useOptionsStock, type RoleStock } from "@/lib/stock";
 import { GardeStock } from "@/components/stock/GardeStock";
-import { Badge, BadgeStatut, Bouton, BoutonPrincipal, Carte, Champ, classeChamp, EnTete, Erreur, messageErreur, Modale, Onglets, Succes, Tableau, Texte } from "@/components/stock/ui";
+import { Badge, BadgeStatut, Bouton, BoutonPrincipal, Carte, Champ, classeChamp, Confirmation, EnTete, Erreur, messageErreur, Modale, Onglets, Succes, Tableau, Texte } from "@/components/stock/ui";
 
 type Lieu = {
   id: number;
@@ -25,7 +25,7 @@ type Lieu = {
 };
 type Utilisateur = { id: number; nom: string; email: string; est_dg: boolean; a_espace_stock: boolean; role: RoleStock; lieu_id: number | null };
 type Parametres = { lieux: Lieu[]; reglages: Record<string, number>; utilisateurs: Utilisateur[] };
-type Onglet = "lieux" | "commissions" | "seuils" | "roles";
+type Onglet = "lieux" | "commissions" | "seuils" | "roles" | "reprise";
 
 const REGLAGES: { cle: string; label: string; unite: string; groupe: "commissions" | "seuils" }[] = [
   { cle: "stock_commission_independant", label: "Commission commercial indépendant", unite: "FCFA / colis", groupe: "commissions" },
@@ -75,9 +75,12 @@ function Contenu() {
           { id: "commissions", label: "Commissions" },
           { id: "seuils", label: "Seuils et délais" },
           { id: "roles", label: "Utilisateurs et rôles" },
+          { id: "reprise", label: "Reprise de l’existant" },
         ]}
       />
-      {!p ? (
+      {onglet === "reprise" ? (
+        <Reprise onFait={fait} onErreur={setErreur} />
+      ) : !p ? (
         <p className="py-10 text-center text-sm text-brand-muted">Chargement…</p>
       ) : onglet === "lieux" ? (
         <>
@@ -117,6 +120,101 @@ function Contenu() {
             setLieuEdite(null);
             fait(m);
           }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+type Apercu = {
+  produits: {
+    a_creer: { produit_id: number; nom: string; categorie: string | null; fournisseur: string | null; suivi_serie: boolean; quantite_catalogue: number; prix_vente: number }[];
+    deja_relies: number;
+    exclus_numeriques: number;
+    exclus_non_valides: number;
+  };
+  ventes: { commandes: number; unites: number; avec_prix_achat: number; sans_prix_achat: number; chiffre_affaires: number };
+  quantites_catalogue: { chez_fournisseurs: number; ordispace: number };
+  commandes_en_cours: number;
+  derniere_reprise: string | null;
+};
+
+/** Reprise de l'existant : le catalogue et les ventes déjà livrées nourrissent le stock. */
+function Reprise({ onFait, onErreur }: { onFait: (m: string) => void; onErreur: (m: string) => void }) {
+  const { token } = useAuth();
+  const [a, setA] = useState<Apercu | null>(null);
+  const [confirmer, setConfirmer] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<Apercu>("/admin/stock/reprise", { token }).then(setA).catch((e) => onErreur(messageErreur(e)));
+  }, [token, onErreur]);
+
+  async function lancer() {
+    if (!token) return;
+    setEnvoi(true);
+    try {
+      const r = await apiFetch<{ produits_crees: number; colis_crees: number; apercu: Apercu }>("/admin/stock/reprise", { method: "POST", token });
+      setA(r.apercu);
+      setConfirmer(false);
+      onFait(`Reprise faite : ${r.produits_crees} fiche(s) produit et ${r.colis_crees} vente(s) d’historique ajoutées.`);
+    } catch (e) {
+      onErreur(messageErreur(e));
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  if (!a) return <p className="py-10 text-center text-sm text-brand-muted">Analyse des données existantes…</p>;
+  const rien = a.produits.a_creer.length === 0 && a.ventes.unites === 0;
+
+  return (
+    <>
+      <Carte titre="Ce que la plateforme connaît déjà">
+        <p className="mb-4 text-sm text-brand-muted">
+          La reprise crée une fiche stock pour chaque produit physique du catalogue et transforme les ventes déjà livrées en historique (marges, statistiques).
+          Aucune unité n’est inventée : les appareils restent à identifier par numéro de série via une entrée, qui reconnaîtra alors le stock déjà au catalogue sans le compter deux fois.
+          Elle peut être relancée : ce qui est déjà repris est ignoré.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl bg-blue-50 p-4"><p className="text-xs text-blue-800">Fiches produits à créer</p><p className="text-2xl font-extrabold text-blue-900">{a.produits.a_creer.length}</p><p className="text-xs text-blue-800">{a.produits.deja_relies} déjà reliée(s)</p></div>
+          <div className="rounded-2xl bg-emerald-50 p-4"><p className="text-xs text-emerald-800">Ventes livrées à reprendre</p><p className="text-2xl font-extrabold text-emerald-900">{a.ventes.unites}</p><p className="text-xs text-emerald-800">{a.ventes.commandes} commande(s) · {fcfa(a.ventes.chiffre_affaires)}</p></div>
+          <div className="rounded-2xl bg-amber-50 p-4"><p className="text-xs text-amber-800">Ventes sans prix d’achat connu</p><p className="text-2xl font-extrabold text-amber-900">{a.ventes.sans_prix_achat}</p><p className="text-xs text-amber-800">marge « Non disponible »</p></div>
+          <div className="rounded-2xl bg-gray-50 p-4"><p className="text-xs text-brand-muted">Au catalogue, non identifié</p><p className="text-2xl font-extrabold text-brand-ink">{a.quantites_catalogue.chez_fournisseurs + a.quantites_catalogue.ordispace}</p><p className="text-xs text-brand-muted">{a.quantites_catalogue.chez_fournisseurs} chez les fournisseurs · {a.quantites_catalogue.ordispace} chez Ordi’Space</p></div>
+        </div>
+        <ul className="mt-4 list-disc pl-5 text-xs text-brand-muted">
+          <li>{a.produits.exclus_numeriques} produit(s) numérique(s) exclu(s) (pas de stock physique) ; {a.produits.exclus_non_valides} produit(s) non validé(s) ignoré(s).</li>
+          <li>{a.commandes_en_cours} commande(s) en cours sur ces produits : elles continuent normalement ; sans unité identifiée, rien n’est réservé.</li>
+          <li>Ventes reprises : prix fournisseur et commission commercial réellement versée quand ils sont connus ; coût du livreur inconnu (« Non disponible »).</li>
+          {a.derniere_reprise ? <li>Dernière reprise : {dateHeure(a.derniere_reprise)}.</li> : null}
+        </ul>
+        <div className="mt-5 flex justify-end">
+          <Bouton disabled={rien} onClick={() => setConfirmer(true)}>{rien ? "Tout est déjà repris" : "Lancer la reprise"}</Bouton>
+        </div>
+      </Carte>
+      {a.produits.a_creer.length > 0 ? (
+        <Tableau
+          lignes={a.produits.a_creer}
+          cle={(l) => l.produit_id}
+          colonnes={[
+            { titre: "Produit du catalogue", rendu: (l) => <span className="font-semibold">{l.nom}</span> },
+            { titre: "Catégorie", rendu: (l) => <Texte v={l.categorie} /> },
+            { titre: "Fournisseur", rendu: (l) => <Texte v={l.fournisseur ?? "Ordi’Space"} /> },
+            { titre: "Suivi", rendu: (l) => <Badge ton="gris">{l.suivi_serie ? "N° de série" : "Quantité"}</Badge> },
+            { titre: "Au catalogue", classe: "text-right", rendu: (l) => l.quantite_catalogue },
+            { titre: "Prix de vente", classe: "text-right", rendu: (l) => fcfa(l.prix_vente) },
+          ]}
+        />
+      ) : null}
+      {confirmer ? (
+        <Confirmation
+          titre="Lancer la reprise de l’existant"
+          enCours={envoi}
+          onFermer={() => setConfirmer(false)}
+          onConfirmer={lancer}
+          confirmer="Lancer"
+          message={`${a.produits.a_creer.length} fiche(s) produit et ${a.ventes.unites} vente(s) d’historique vont être ajoutées. Aucune quantité de stock n’est créée sans numéro de série.`}
         />
       ) : null}
     </>

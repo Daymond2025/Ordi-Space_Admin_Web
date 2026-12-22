@@ -25,6 +25,8 @@ export type LigneProduit = {
   marge_entree: number | null;
   suivi_serie: boolean;
   produit_id: number | null;
+  source_reference: "stock" | "catalogue" | null;
+  catalogue_non_identifie: number;
 };
 
 export default function ProduitsStock() {
@@ -135,7 +137,15 @@ function Liste({ droits }: { droits: DroitsStock }) {
             { titre: "Catégorie", rendu: (l) => <Texte v={l.categorie} /> },
             { titre: "État", rendu: (l) => <Badge ton="bleu">{ETATS[l.etat] ?? l.etat}</Badge> },
             { titre: "Type", rendu: (l) => (l.type_transaction ? <Badge ton="gris">{libelleType(l.type_transaction)}</Badge> : <Texte v={null} />) },
-            { titre: "Fournisseur", rendu: (l) => <Texte v={l.fournisseur} /> },
+            {
+              titre: "Fournisseur",
+              rendu: (l) => (
+                <span>
+                  <Texte v={l.fournisseur ?? (l.source_reference === "catalogue" ? "Ordi’Space" : null)} />
+                  {l.source_reference === "catalogue" ? <span className="block text-[11px] text-brand-muted">selon le catalogue</span> : null}
+                </span>
+              ),
+            },
             {
               titre: "Disponible",
               classe: "text-right",
@@ -143,7 +153,10 @@ function Liste({ droits }: { droits: DroitsStock }) {
                 l.type_transaction === "sous_traitance" ? (
                   <span className="text-xs text-brand-muted">Chez le fournisseur</span>
                 ) : (
-                  <Badge ton={l.disponible === 0 ? "rouge" : l.disponible <= l.seuil_alerte ? "orange" : "vert"}>{l.disponible}</Badge>
+                  <span className="inline-flex flex-col items-end gap-1">
+                    <Badge ton={l.disponible === 0 ? "rouge" : l.disponible <= l.seuil_alerte ? "orange" : "vert"}>{l.disponible}</Badge>
+                    {l.catalogue_non_identifie > 0 ? <span className="text-[11px] text-brand-muted" title="Quantité au catalogue sans numéro de série saisi">+{l.catalogue_non_identifie} au catalogue</span> : null}
+                  </span>
                 ),
             },
             { titre: "Réservé", classe: "text-right", rendu: (l) => l.reserve },

@@ -17,16 +17,17 @@ type Colis = {
   circuit: string;
   type_transaction: string;
   prix_vente: number;
-  prix_achat: number;
-  marge_entree: number;
+  prix_achat: number | null;
+  marge_entree: number | null;
   commission_commercial: number | null;
   commission_point_relais: number | null;
   surcout_livraison: number | null;
   couts_anterieurs: number | null;
   total_couts: number;
-  marge_reelle: number;
+  marge_reelle: number | null;
   marge_pct: number | null;
   alerte: "negative" | "faible" | null;
+  origine: "reprise" | "catalogue" | null;
   commercial: string | null;
   lieu_sortie: LieuCourt | null;
   livreur: string | null;
@@ -80,8 +81,8 @@ function Contenu() {
             <li className="flex items-center gap-3 py-4">
               <span className="w-5 text-center text-lg font-bold text-brand-ink">=</span>
               <span className="flex-1 text-base font-extrabold">Marge réelle</span>
-              <span className={`text-xl font-extrabold ${c.marge_reelle < 0 ? "text-red-600" : "text-emerald-700"}`}>
-                <Montant v={c.marge_reelle} /> <span className="text-sm font-semibold text-brand-muted">{pct(c.marge_pct)}</span>
+              <span className={`text-xl font-extrabold ${c.marge_reelle !== null && c.marge_reelle < 0 ? "text-red-600" : "text-emerald-700"}`}>
+                {c.marge_reelle === null ? <NonDispo /> : <Montant v={c.marge_reelle} />} <span className="text-sm font-semibold text-brand-muted">{pct(c.marge_pct)}</span>
               </span>
             </li>
           </ul>
@@ -91,6 +92,7 @@ function Contenu() {
           <div className="mb-3 flex flex-wrap gap-2">
             <Badge ton="gris">{CIRCUITS[c.circuit] ?? c.circuit}</Badge>
             <Badge ton="gris">{libelleType(c.type_transaction)}</Badge>
+            {c.origine === "reprise" ? <Badge ton="bleu">Historique repris</Badge> : c.origine === "catalogue" ? <Badge ton="bleu">Vendu hors stock identifié</Badge> : null}
             {c.alerte === "negative" ? <Badge ton="rouge">Marge négative</Badge> : c.alerte === "faible" ? <Badge ton="orange">Marge faible</Badge> : null}
           </div>
           <dl className="flex flex-col gap-2 text-sm">

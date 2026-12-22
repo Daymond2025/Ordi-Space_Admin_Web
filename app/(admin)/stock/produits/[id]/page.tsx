@@ -30,7 +30,8 @@ type Fiche = {
     processeur: string | null; memoire_ram: string | null; stockage: string | null; ecran: string | null; etat: string; suivi_serie: boolean;
     catalogues: string[] | null; garantie_mois: number; seuil_alerte: number; produit_id: number | null;
   };
-  reference: { type_transaction: string | null; fournisseur: string | null; prix_achat: number | null; prix_vente: number | null };
+  reference: { type_transaction: string | null; fournisseur: string | null; prix_achat: number | null; prix_vente: number | null; source: "stock" | "catalogue" | null };
+  catalogue_non_identifie: number;
   catalogue_vente: { id: number; nom: string; quantite_stock: number } | null;
   par_lieu: { id: number; nom: string; type: string; physique: number; reserve: number; disponible: number; publie: number; publie_oui: boolean; valeur?: number }[];
   unites: UniteCourte[];
@@ -95,7 +96,13 @@ function Contenu({ droits }: { droits: DroitsStock }) {
               {r.type_transaction ? <Badge ton="gris">{libelleType(r.type_transaction)}</Badge> : null}
               {p.suivi_serie ? <Badge ton="gris">Suivi par n° de série</Badge> : <Badge ton="gris">Suivi en quantité</Badge>}
               {nonPubliees > 0 ? <Badge ton="orange">{nonPubliees} unité(s) non publiée(s)</Badge> : null}
+              {fiche.catalogue_non_identifie > 0 ? <Badge ton="gris">{fiche.catalogue_non_identifie} au catalogue, sans n° de série saisi</Badge> : null}
             </div>
+            {r.source === "catalogue" ? (
+              <p className="rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                Fournisseur et prix repris du catalogue : aucune entrée de stock n’a encore été validée pour ce produit. Saisissez une entrée pour identifier les appareils par numéro de série.
+              </p>
+            ) : null}
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
               <div><dt className="text-xs text-brand-muted">Fournisseur</dt><dd className="font-semibold"><Texte v={r.fournisseur} /></dd></div>
               {droits.voit_prix_achat ? <div><dt className="text-xs text-brand-muted">Prix d’achat</dt><dd className="font-semibold"><Montant v={r.prix_achat} /></dd></div> : null}
