@@ -475,7 +475,7 @@ export function DashboardGeneral() {
           <CarteRaccourci href="/livreurs" titre="Livreurs" icone={LivreursIcon} gradient="bg-gradient-to-br from-orange-400 to-orange-600" delai={150} />
           <CarteRaccourci href="/maintenance" titre="Maintenance" icone={MaintenanceServiceIcon} gradient="bg-gradient-to-br from-rose-400 to-rose-600" delai={180} />
           <CarteRaccourci href="/coordinateurs" titre="Coordinateurs" icone={CoordinateursIcon} gradient="bg-gradient-to-br from-teal-400 to-teal-600" delai={210} />
-          <CarteRaccourci href="/finance" titre="Finance" icone={CashIcon} gradient="bg-gradient-to-br from-amber-400 to-amber-600" delai={240} />
+          <CarteRaccourci href="/finance" titre="Comptabilité" icone={CashIcon} gradient="bg-gradient-to-br from-amber-400 to-amber-600" delai={240} />
         </div>
       </div>
     </div>

@@ -39,7 +39,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/maintenance", label: "Maintenance", icon: MaintenanceServiceIcon, espace: "maintenance" },
   { href: "/coordinateurs", label: "Coordinateurs", icon: CoordinateursIcon, espace: "coordinateurs" },
   { href: "/stock", label: "Stock", icon: StockIcon, espace: "stock" },
-  { href: "/finance", label: "Finance", icon: FinanceIcon, espace: "finance" },
+  { href: "/finance", label: "Comptabilité", icon: FinanceIcon, espace: "finance" },
   { href: "/reports", label: "Rapports", icon: ReportsIcon, espace: "reports" },
 ];
 
@@ -247,9 +247,30 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
     ],
   },
   "/finance": {
-    titre: "Paiements",
-    rechercheLabel: "Recherche paiements",
-    racine: { label: "Portefeuille global", href: "/finance" },
-    groupes: [],
+    titre: "Comptabilité",
+    rechercheLabel: "Recherche comptabilité",
+    racine: { label: "Tableau de bord", href: "/finance" },
+    groupes: [
+      {
+        label: "Résultat",
+        elements: [
+          { label: "Compte de résultat", href: "/finance/resultat" },
+          { label: "Bénéfice par vente", href: "/finance/ventes" },
+        ],
+      },
+      {
+        label: "Argent",
+        elements: [
+          { label: "Trésorerie", href: "/finance/tresorerie" },
+          { label: "Dettes et créances", href: "/finance/engagements" },
+          { label: "Commissions et retraits", href: "/finance/commissions" },
+          { label: "Paiements fournisseurs", href: "/finance/fournisseurs" },
+        ],
+      },
+      {
+        label: "Registres",
+        elements: [{ label: "Journal des opérations", href: "/finance/journal" }],
+      },
+    ],
   },
 };
