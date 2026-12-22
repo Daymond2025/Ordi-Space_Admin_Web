@@ -182,8 +182,8 @@ function Contenu({ droits }: { droits: DroitsStock }) {
               },
               { titre: "Théorique", classe: "text-right", rendu: (l) => l.theorique },
               { titre: "Compté", classe: "text-right", rendu: (l) => l.compte },
-              { titre: "Écart", classe: "text-right", rendu: (l) => <Badge ton={l.ecart === 0 ? "vert" : l.ecart < 0 ? "rouge" : "orange"}>{l.ecart > 0 ? "+" : ""}{l.ecart}</Badge> },
-              ...(droits.voit_prix_achat ? [{ titre: "Écart (FCFA)", classe: "text-right", rendu: (l: LigneResultat) => <Montant v={l.ecart_valeur} /> }] : []),
+              { titre: "Écart", carte: "statut" as const, classe: "text-right", rendu: (l) => <Badge ton={l.ecart === 0 ? "vert" : l.ecart < 0 ? "rouge" : "orange"}>{l.ecart > 0 ? "+" : ""}{l.ecart}</Badge> },
+              ...(droits.voit_prix_achat ? [{ titre: "Écart (FCFA)", carte: "pied" as const, classe: "text-right", rendu: (l: LigneResultat) => <Montant v={l.ecart_valeur} /> }] : []),
             ]}
           />
           {inv.resultat.hors_lieu.length > 0 ? (

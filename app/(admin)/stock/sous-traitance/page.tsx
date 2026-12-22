@@ -59,15 +59,15 @@ function Liste({ droits }: { droits: DroitsStock }) {
           onClic={(l) => router.push(`/stock/sous-traitance/${l.id}`)}
           vide="Aucune sous-traitance dans cet onglet."
           colonnes={[
-            { titre: "Commande", rendu: (l) => <span className="font-semibold">#{l.commande_id}</span> },
+            { titre: "Commande", carte: "titre" as const, rendu: (l) => <span className="font-semibold">#{l.commande_id}</span> },
             { titre: "Date", rendu: (l) => dateHeure(l.date) },
             { titre: "Produit", rendu: (l) => `${l.quantite > 1 ? `${l.quantite} × ` : ""}${l.produit ?? ""}` },
             { titre: "Fournisseur", rendu: (l) => <Texte v={l.fournisseur} /> },
             { titre: "Client", rendu: (l) => <Texte v={l.client} /> },
             { titre: "Commune", rendu: (l) => <Texte v={l.commune} /> },
-            { titre: "Prix de vente", classe: "text-right", rendu: (l) => <Montant v={l.prix_vente} /> },
-            ...(prix ? [{ titre: "Prix fournisseur", classe: "text-right", rendu: (l: LigneST) => <Montant v={l.prix_fournisseur} /> }] : []),
-            { titre: "Statut", rendu: (l) => <BadgeStatut statut={l.statut} /> },
+            { titre: "Prix de vente", carte: "pied" as const, classe: "text-right", rendu: (l) => <Montant v={l.prix_vente} /> },
+            ...(prix ? [{ titre: "Prix fournisseur", carte: "pied" as const, classe: "text-right", rendu: (l: LigneST) => <Montant v={l.prix_fournisseur} /> }] : []),
+            { titre: "Statut", carte: "statut" as const, rendu: (l) => <BadgeStatut statut={l.statut} /> },
           ]}
         />
       )}

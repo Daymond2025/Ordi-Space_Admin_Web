@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
-import { chaineRequete, dateHeure, exporterCsv, rafraichirDroitsStock, TYPES_DECLARATION, useOptionsStock, type DroitsStock, type LieuCourt, type Pagine, type UniteCourte } from "@/lib/stock";
+import { chaineRequete, dateHeure, exporterCsv, rafraichirDroitsStock, TYPES_DECLARATION, useOptionsStock, type DroitsStock, type LieuCourt, type Pagine, type UniteCourte, ongletDemande } from "@/lib/stock";
 import { GardeStock } from "@/components/stock/GardeStock";
 import { ChampScan } from "@/components/stock/Scanner";
 import {
@@ -41,7 +41,7 @@ export default function DeclarationsStock() {
 }
 
 function Contenu({ droits }: { droits: DroitsStock }) {
-  const [onglet, setOnglet] = useState<Onglet>("a_valider");
+  const [onglet, setOnglet] = useState<Onglet>(() => ongletDemande<Onglet>(["a_valider", "validee", "refusee", "inventaires"], "a_valider"));
   const [nouvelle, setNouvelle] = useState(false);
   const [succes, setSucces] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -138,15 +138,15 @@ function ListeDeclarations({ onglet, onAction }: { onglet: Exclude<Onglet, "inve
           onClic={setChoisie}
           vide="Aucune déclaration dans cet onglet."
           colonnes={[
-            { titre: "N°", rendu: (l) => <span className="font-semibold">{l.numero}</span> },
+            { titre: "N°", carte: "titre" as const, rendu: (l) => <span className="font-semibold">{l.numero}</span> },
             { titre: "Date", rendu: (l) => dateHeure(l.date) },
-            { titre: "Type", rendu: (l) => <Badge ton={l.type.startsWith("correction") ? "bleu" : "rouge"}>{TYPES_DECLARATION[l.type] ?? l.type}</Badge> },
+            { titre: "Type", carte: "statut" as const, rendu: (l) => <Badge ton={l.type.startsWith("correction") ? "bleu" : "rouge"}>{TYPES_DECLARATION[l.type] ?? l.type}</Badge> },
             { titre: "Lieu", rendu: (l) => <Texte v={l.lieu?.nom} /> },
             { titre: "Article", rendu: (l) => <Texte v={l.article} /> },
-            { titre: "Qté", classe: "text-right", rendu: (l) => l.quantite },
-            ...(dg ? [{ titre: "Valeur", classe: "text-right", rendu: (l: Declaration) => <Montant v={l.valeur} /> }] : []),
+            { titre: "Qté", carte: "pied" as const, classe: "text-right", rendu: (l) => l.quantite },
+            ...(dg ? [{ titre: "Valeur", carte: "pied" as const, classe: "text-right", rendu: (l: Declaration) => <Montant v={l.valeur} /> }] : []),
             { titre: "Déclaré par", rendu: (l) => l.declare_par },
-            { titre: "Statut", rendu: (l) => <BadgeStatut statut={l.statut} /> },
+            { titre: "Statut", carte: "statut" as const, rendu: (l) => <BadgeStatut statut={l.statut} /> },
           ]}
         />
       )}
@@ -250,8 +250,8 @@ function Inventaires({ droits }: { droits: DroitsStock }) {
             { titre: "Lieu", rendu: (i) => <span className="font-semibold">{i.lieu?.nom}</span> },
             { titre: "Commencé", rendu: (i) => `${dateHeure(i.commence_le)} · ${i.commence_par}` },
             { titre: "Terminé", rendu: (i) => <Texte v={dateHeure(i.termine_le)} /> },
-            { titre: "Écarts", classe: "text-right", rendu: (i) => (i.statut === "en_cours" ? "—" : i.ecarts > 0 ? <Badge ton="rouge">{i.ecarts}</Badge> : <Badge ton="vert">0</Badge>) },
-            { titre: "Statut", rendu: (i) => <BadgeStatut statut={i.statut} /> },
+            { titre: "Écarts", carte: "pied" as const, classe: "text-right", rendu: (i) => (i.statut === "en_cours" ? "—" : i.ecarts > 0 ? <Badge ton="rouge">{i.ecarts}</Badge> : <Badge ton="vert">0</Badge>) },
+            { titre: "Statut", carte: "statut" as const, rendu: (i) => <BadgeStatut statut={i.statut} /> },
           ]}
         />
       )}

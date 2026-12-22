@@ -203,13 +203,13 @@ function Contenu({ droits }: { droits: DroitsStock }) {
         colonnes={[
           { titre: "Produit", rendu: (l) => <span className="font-semibold">{l.produit?.nom}</span> },
           { titre: "N° de série", rendu: (l) => <span className="font-mono text-xs">{[l.numero_serie_fabricant, l.numero_revendeur].filter(Boolean).join(" / ") || "—"}</span> },
-          { titre: "Étiquette", rendu: (l) => (l.photo_etiquette ? <FichierPrive chemin={l.photo_etiquette} alt="Étiquette" className="h-12 w-12 rounded-lg object-cover" /> : <span className="text-xs text-brand-muted">Scannée</span>) },
+          { titre: "Étiquette", carte: "image" as const, rendu: (l) => (l.photo_etiquette ? <FichierPrive chemin={l.photo_etiquette} alt="Étiquette" className="h-12 w-12 rounded-lg object-cover" /> : <span className="text-xs text-brand-muted">Scannée</span>) },
           { titre: "Qté", classe: "text-right", rendu: (l) => l.quantite },
-          ...(droits.voit_prix_achat ? [{ titre: "Prix d’achat", classe: "text-right", rendu: (l: Ligne) => <Montant v={l.prix_achat} /> }] : []),
-          { titre: "Prix de vente", classe: "text-right", rendu: (l) => <Montant v={l.prix_vente} /> },
+          ...(droits.voit_prix_achat ? [{ titre: "Prix d’achat", carte: "pied" as const, classe: "text-right", rendu: (l: Ligne) => <Montant v={l.prix_achat} /> }] : []),
+          { titre: "Prix de vente", carte: "pied" as const, classe: "text-right", rendu: (l) => <Montant v={l.prix_vente} /> },
           ...(droits.voit_prix_achat
             ? [{
-                titre: "Marge / unité",
+                titre: "Marge / unité", carte: "pied" as const,
                 classe: "text-right",
                 rendu: (l: Ligne) => {
                   const m = l.prix_achat === null ? null : l.prix_vente - l.prix_achat - (l.frais_approche ?? 0);

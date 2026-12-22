@@ -53,12 +53,12 @@ function Liste() {
           vide="Aucun mouvement sur la période."
           colonnes={[
             { titre: "Date", rendu: (m) => dateHeure(m.date) },
-            { titre: "Mouvement", rendu: (m) => <span className="font-semibold">{LIBELLES_MOUVEMENTS[m.type] ?? m.type}</span> },
+            { titre: "Mouvement", carte: "titre" as const, rendu: (m) => <span className="font-semibold">{LIBELLES_MOUVEMENTS[m.type] ?? m.type}</span> },
             { titre: "Produit", rendu: (m) => (m.produit ? <Link href={`/stock/produits/${m.produit.id}`} className="hover:underline">{m.produit.nom}</Link> : <Texte v={null} />) },
             { titre: "Unité", rendu: (m) => (m.unite ? <Link href={`/stock/unites/${m.unite.id}`} className="font-mono text-xs hover:underline">{m.unite.identifiant}</Link> : <Texte v={null} />) },
-            { titre: "Qté", classe: "text-right", rendu: (m) => m.quantite },
+            { titre: "Qté", carte: "pied" as const, classe: "text-right", rendu: (m) => m.quantite },
             { titre: "De → Vers", rendu: (m) => <Texte v={[m.de?.nom, m.vers?.nom].filter(Boolean).join(" → ") || null} /> },
-            { titre: "Valeur", classe: "text-right", rendu: (m) => <Montant v={m.valeur} /> },
+            { titre: "Valeur", carte: "pied" as const, classe: "text-right", rendu: (m) => <Montant v={m.valeur} /> },
             { titre: "Référence", rendu: (m) => <Texte v={m.reference ?? (m.commande_id ? `CMD-${m.commande_id}` : null)} /> },
             { titre: "Motif", rendu: (m) => <span className="text-xs text-brand-muted">{m.motif}</span> },
             { titre: "Fait par", rendu: (m) => <span>{m.fait_par}{m.valide_par ? <span className="block text-xs text-brand-muted">validé par {m.valide_par}</span> : null}</span> },

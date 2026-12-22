@@ -285,3 +285,15 @@ export function exporterCsv(nom: string, entetes: string[], lignes: (string | nu
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Onglet demandé par le lien (« ?onglet=a_preparer », depuis le tableau de bord),
+ * s'il fait partie des onglets de la page. Les pages du stock ne s'affichent
+ * qu'une fois les droits chargés, côté navigateur : l'adresse est lisible.
+ */
+export function ongletDemande<T extends string>(permis: readonly T[], defaut: T): T {
+  if (typeof window === "undefined") return defaut;
+  const params = new URLSearchParams(window.location.search);
+  const demande = params.get("onglet") ?? (params.get("vue") === "inventaire" ? "inventaires" : null);
+  return demande && (permis as readonly string[]).includes(demande) ? (demande as T) : defaut;
+}

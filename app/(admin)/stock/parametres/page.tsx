@@ -93,7 +93,7 @@ function Contenu() {
             onClic={setLieuEdite}
             colonnes={[
               { titre: "Nom", rendu: (l) => <span className="font-semibold">{l.nom}</span> },
-              { titre: "Type", rendu: (l) => <Badge ton={l.type === "entrepot" ? "bleu" : "gris"}>{l.type === "entrepot" ? "Entrepôt" : "Point relais"}</Badge> },
+              { titre: "Type", carte: "statut" as const, rendu: (l) => <Badge ton={l.type === "entrepot" ? "bleu" : "gris"}>{l.type === "entrepot" ? "Entrepôt" : "Point relais"}</Badge> },
               { titre: "Commune", rendu: (l) => <Texte v={l.commune} /> },
               { titre: "Responsable", rendu: (l) => <Texte v={l.responsable_nom} /> },
               { titre: "Téléphone", rendu: (l) => <Texte v={l.telephone} /> },
@@ -102,7 +102,7 @@ function Contenu() {
                 rendu: (l) =>
                   l.type === "entrepot" ? <span className="text-xs text-brand-muted">—</span> : l.commission_valeur === null ? <Texte v={null} /> : l.commission_type === "pourcentage" ? `${l.commission_valeur} %` : fcfa(l.commission_valeur),
               },
-              { titre: "Statut", rendu: (l) => <BadgeStatut statut={l.statut} /> },
+              { titre: "Statut", carte: "statut" as const, rendu: (l) => <BadgeStatut statut={l.statut} /> },
             ]}
           />
         </>
@@ -202,8 +202,8 @@ function Reprise({ onFait, onErreur }: { onFait: (m: string) => void; onErreur: 
             { titre: "Catégorie", rendu: (l) => <Texte v={l.categorie} /> },
             { titre: "Fournisseur", rendu: (l) => <Texte v={l.fournisseur ?? "Ordi’Space"} /> },
             { titre: "Suivi", rendu: (l) => <Badge ton="gris">{l.suivi_serie ? "N° de série" : "Quantité"}</Badge> },
-            { titre: "Au catalogue", classe: "text-right", rendu: (l) => l.quantite_catalogue },
-            { titre: "Prix de vente", classe: "text-right", rendu: (l) => fcfa(l.prix_vente) },
+            { titre: "Au catalogue", carte: "pied" as const, classe: "text-right", rendu: (l) => l.quantite_catalogue },
+            { titre: "Prix de vente", carte: "pied" as const, classe: "text-right", rendu: (l) => fcfa(l.prix_vente) },
           ]}
         />
       ) : null}
@@ -288,7 +288,7 @@ function Roles({ utilisateurs, lieux, onFait, onErreur }: { utilisateurs: Utilis
         cle={(u) => u.id}
         colonnes={[
           { titre: "Utilisateur", rendu: (u) => <span><span className="font-semibold">{u.nom}</span><span className="block text-xs text-brand-muted">{u.email}</span></span> },
-          { titre: "Espace Stock", rendu: (u) => (u.a_espace_stock ? <Badge ton="vert">Oui</Badge> : <Badge ton="gris">Non</Badge>) },
+          { titre: "Espace Stock", carte: "statut" as const, rendu: (u) => (u.a_espace_stock ? <Badge ton="vert">Oui</Badge> : <Badge ton="gris">Non</Badge>) },
           {
             titre: "Rôle",
             rendu: (u) => {

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
-import { chaineRequete, dateHeure, duree, exporterCsv, useOptionsStock, type DroitsStock, type LieuCourt, type Pagine } from "@/lib/stock";
+import { chaineRequete, dateHeure, duree, exporterCsv, useOptionsStock, type DroitsStock, type LieuCourt, type Pagine, ongletDemande } from "@/lib/stock";
 import { GardeStock } from "@/components/stock/GardeStock";
 import { BoutonScanChamp } from "@/components/stock/Scanner";
 import { Badge, BadgeStatut, BarreFiltres, Bouton, ChargerPlus, Champ, classeChamp, EnTete, Erreur, messageErreur, Modale, Onglets, PiedExport, Succes, Tableau, Texte, useFiltresStock, usePaginationStock } from "@/components/stock/ui";
@@ -34,7 +34,7 @@ export default function SortiesStock() {
 function Liste({ droits }: { droits: DroitsStock }) {
   const router = useRouter();
   const [filtres, setFiltres] = useFiltresStock();
-  const [onglet, setOnglet] = useState<Onglet>("a_preparer");
+  const [onglet, setOnglet] = useState<Onglet>(() => ongletDemande<Onglet>(["a_preparer", "prete", "chez_livreur", "livree", "echouee"], "a_preparer"));
   const [retour, setRetour] = useState(false);
   const [succes, setSucces] = useState<string | null>(null);
   const chemin = `/admin/stock/sorties${chaineRequete({ onglet, q: filtres.q, lieu_id: filtres.lieu_id })}`;
@@ -72,10 +72,10 @@ function Liste({ droits }: { droits: DroitsStock }) {
           classeLigne={(l) => (l.en_retard ? "bg-red-50" : "")}
           vide="Aucune commande dans cet onglet."
           colonnes={[
-            { titre: "Commande", rendu: (l) => <span className="font-semibold">#{l.commande_id}</span> },
+            { titre: "Commande", carte: "titre" as const, rendu: (l) => <span className="font-semibold">#{l.commande_id}</span> },
             { titre: "Validée", rendu: (l) => <Texte v={dateHeure(l.heure_validation)} /> },
             {
-              titre: "Attente",
+              titre: "Attente", carte: "statut" as const,
               rendu: (l) => (l.en_retard ? <Badge ton="rouge">{duree(l.minutes_ecoulees)}</Badge> : <Texte v={duree(l.minutes_ecoulees)} />),
             },
             { titre: "Produits", rendu: (l) => l.produits.map((p) => `${p.quantite > 1 ? `${p.quantite} × ` : ""}${p.nom}`).join(", ") },
@@ -83,7 +83,7 @@ function Liste({ droits }: { droits: DroitsStock }) {
             { titre: "Commune client", rendu: (l) => <Texte v={l.commune_client} /> },
             { titre: "Circuit", rendu: (l) => (l.circuit === "commercial" ? <Badge ton="bleu">Commercial : {l.commercial}</Badge> : <Badge ton="gris">Direct</Badge>) },
             {
-              titre: "Statut",
+              titre: "Statut", carte: "statut" as const,
               rendu: (l) => (
                 <span className="flex flex-wrap gap-1">
                   <BadgeStatut statut={l.statut} />

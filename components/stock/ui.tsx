@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import {
@@ -256,12 +256,15 @@ export function BarreFiltres({
   onChange,
   placeholder = "Rechercher…",
   extra,
+  sansVue,
 }: {
   champs: ChampFiltre[];
   filtres: FiltresStock & { periode?: string };
   onChange: (f: Partial<FiltresStock & { periode?: string }>) => void;
   placeholder?: string;
   extra?: ReactNode;
+  /** Page sans liste (tableau de bord) : pas de choix Cartes / Tableau. */
+  sansVue?: boolean;
 }) {
   const { token } = useAuth();
   const options = useOptionsStock(token);
@@ -330,15 +333,172 @@ export function BarreFiltres({
           aria-label="Recherche"
         />
       ) : null}
+      {sansVue ? null : <ChoixVue />}
     </div>
   );
 }
 
-// ------------------------------------------------- tableau / cartes mobiles
+// ------------------------------------------------- listes : cartes ou tableau
 
-export type Colonne<T> = { titre: string; rendu: (l: T) => ReactNode; classe?: string; mobile?: boolean };
+/**
+ * `carte` place la colonne dans la carte : « titre » (en-tête), « image »
+ * (vignette), « statut » (badges en haut à droite), « pied » (chiffres clés en
+ * bas de carte), « masque » (tableau seulement). Sans indication : détail.
+ */
+export type Colonne<T> = {
+  titre: string;
+  rendu: (l: T) => ReactNode;
+  classe?: string;
+  mobile?: boolean;
+  carte?: "titre" | "image" | "statut" | "pied" | "masque";
+};
 
-/** Tableau sur ordinateur, cartes sur téléphone. */
+export type VueListe = "cartes" | "tableau";
+const CLE_VUE = "ordispace-stock-vue";
+const abonnesVue = new Set<() => void>();
+
+function lireVue(): VueListe {
+  try {
+    return localStorage.getItem(CLE_VUE) === "tableau" ? "tableau" : "cartes";
+  } catch {
+    return "cartes";
+  }
+}
+
+/** Affichage choisi pour toutes les listes du stock (mémorisé sur cet appareil). Cartes par défaut. */
+export function useVueListe(): [VueListe, (v: VueListe) => void] {
+  const vue = useSyncExternalStore(
+    (f) => {
+      abonnesVue.add(f);
+      return () => abonnesVue.delete(f);
+    },
+    lireVue,
+    () => "cartes" as VueListe,
+  );
+  const changer = useCallback((v: VueListe) => {
+    try {
+      localStorage.setItem(CLE_VUE, v);
+    } catch {
+      /* stockage indisponible : le choix vaut pour la page ouverte */
+    }
+    abonnesVue.forEach((f) => f());
+  }, []);
+  return [vue, changer];
+}
+
+export function ChoixVue() {
+  const [vue, setVue] = useVueListe();
+  const bouton = (v: VueListe, libelle: string, icone: ReactNode) => (
+    <button
+      type="button"
+      onClick={() => setVue(v)}
+      aria-pressed={vue === v}
+      title={libelle}
+      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+        vue === v ? "bg-white text-brand-ink shadow-sm" : "text-brand-muted hover:text-brand-ink"
+      }`}
+    >
+      {icone}
+      <span className="hidden sm:inline">{libelle}</span>
+    </button>
+  );
+  return (
+    <div className="ml-auto hidden shrink-0 rounded-xl bg-gray-100 p-1 md:flex print:hidden" role="group" aria-label="Affichage de la liste">
+      {bouton(
+        "cartes",
+        "Cartes",
+        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+          <rect x="2" y="2" width="7" height="7" rx="1.5" /><rect x="11" y="2" width="7" height="7" rx="1.5" />
+          <rect x="2" y="11" width="7" height="7" rx="1.5" /><rect x="11" y="11" width="7" height="7" rx="1.5" />
+        </svg>,
+      )}
+      {bouton(
+        "tableau",
+        "Tableau",
+        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+          <rect x="2" y="3" width="16" height="3" rx="1" /><rect x="2" y="8.5" width="16" height="3" rx="1" /><rect x="2" y="14" width="16" height="3" rx="1" />
+        </svg>,
+      )}
+    </div>
+  );
+}
+
+/** Carte d'un élément de liste (cliquable si `onClic`). */
+export function CarteListe({ onClic, className = "", children }: { onClic?: () => void; className?: string; children: ReactNode }) {
+  return (
+    <div
+      onClick={onClic}
+      onKeyDown={onClic ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onClic()) : undefined}
+      role={onClic ? "button" : undefined}
+      tabIndex={onClic ? 0 : undefined}
+      className={`flex flex-col rounded-2xl border border-brand-line bg-white p-4 shadow-sm transition ${
+        onClic ? "cursor-pointer hover:-translate-y-0.5 hover:border-[color:var(--brand-blue-end)]/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-[color:var(--brand-blue-end)] active:bg-blue-50/40" : ""
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Carte construite à partir des colonnes du tableau. */
+function CarteAuto<T>({ ligne, colonnes }: { ligne: T; colonnes: Colonne<T>[] }) {
+  const visibles = colonnes.filter((c) => c.carte === "image" || (c.carte !== "masque" && c.mobile !== false));
+  const titre = visibles.find((c) => c.carte === "titre") ?? visibles.find((c) => !c.carte);
+  const image = visibles.find((c) => c.carte === "image");
+  const statuts = visibles.filter((c) => c.carte === "statut");
+  const pieds = visibles.filter((c) => c.carte === "pied");
+  const details = visibles.filter((c) => c !== titre && !c.carte);
+  return (
+    <>
+      <div className="flex items-start gap-3">
+        {image ? <div className="shrink-0">{image.rendu(ligne)}</div> : null}
+        <div className="min-w-0 flex-1">
+          {titre ? (
+            <>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-muted">{titre.titre}</p>
+              <div className="mt-0.5 break-words text-base font-bold leading-snug text-brand-ink">{titre.rendu(ligne)}</div>
+            </>
+          ) : null}
+        </div>
+        {statuts.length ? <div className="flex shrink-0 flex-col items-end gap-1">{statuts.map((c) => <div key={c.titre}>{c.rendu(ligne)}</div>)}</div> : null}
+      </div>
+      {details.length ? (
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
+          {details.map((c) => (
+            <div key={c.titre} className="min-w-0">
+              <dt className="text-[11px] font-semibold uppercase tracking-wide text-brand-muted">{c.titre}</dt>
+              <dd className="mt-0.5 break-words text-sm text-brand-ink">{c.rendu(ligne)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {pieds.length ? (
+        <div className="mt-auto pt-3">
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-t border-brand-line pt-3">
+            {pieds.map((c) => (
+              <div key={c.titre} className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-muted">{c.titre}</p>
+                <div className="text-sm font-bold text-brand-ink">{c.rendu(ligne)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+const GRILLES = {
+  large: "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4",
+  moyenne: "grid gap-4 sm:grid-cols-2 xl:grid-cols-3",
+  compacte: "grid gap-3 sm:grid-cols-2",
+  simple: "grid gap-3",
+};
+
+/**
+ * Liste en cartes (par défaut) ou en tableau, selon le choix « Cartes / Tableau ».
+ * Sur téléphone : toujours des cartes. À l'impression (export PDF) : toujours le tableau.
+ */
 export function Tableau<T>({
   colonnes,
   lignes,
@@ -347,6 +507,10 @@ export function Tableau<T>({
   vide = "Aucun élément.",
   classeLigne,
   pied,
+  resume,
+  carte,
+  grille = "large",
+  vueForcee,
 }: {
   colonnes: Colonne<T>[];
   lignes: T[];
@@ -354,55 +518,59 @@ export function Tableau<T>({
   onClic?: (l: T) => void;
   vide?: string;
   classeLigne?: (l: T) => string;
+  /** Ligne de total du tableau. */
   pied?: ReactNode;
+  /** Équivalent du total en affichage cartes. */
+  resume?: ReactNode;
+  /** Contenu de carte sur mesure (sinon construit à partir des colonnes). */
+  carte?: (l: T) => ReactNode;
+  grille?: keyof typeof GRILLES;
+  vueForcee?: VueListe;
 }) {
+  const [vueChoisie] = useVueListe();
+  const vue = vueForcee ?? vueChoisie;
   if (lignes.length === 0) {
     return <p className="rounded-2xl border border-dashed border-brand-line bg-white px-4 py-10 text-center text-sm text-brand-muted">{vide}</p>;
   }
-  return (
-    <>
-      <div className="hidden overflow-x-auto rounded-2xl border border-brand-line bg-white md:block print:block">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-brand-muted">
-            <tr>
+  const tableau = (
+    <div className={`${vue === "tableau" ? "hidden md:block" : "hidden"} overflow-x-auto rounded-2xl border border-brand-line bg-white print:block`}>
+      <table className="w-full text-left text-sm">
+        <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-brand-muted">
+          <tr>
+            {colonnes.map((c) => (
+              <th key={c.titre} className={`px-4 py-3 ${c.classe ?? ""}`}>{c.titre}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-brand-line">
+          {lignes.map((l) => (
+            <tr
+              key={cle(l)}
+              onClick={onClic ? () => onClic(l) : undefined}
+              className={`${onClic ? "cursor-pointer hover:bg-blue-50/40" : ""} ${classeLigne?.(l) ?? ""}`}
+            >
               {colonnes.map((c) => (
-                <th key={c.titre} className={`px-4 py-3 ${c.classe ?? ""}`}>{c.titre}</th>
+                <td key={c.titre} className={`px-4 py-3 align-middle text-brand-ink ${c.classe ?? ""}`}>{c.rendu(l)}</td>
               ))}
             </tr>
-          </thead>
-          <tbody className="divide-y divide-brand-line">
-            {lignes.map((l) => (
-              <tr
-                key={cle(l)}
-                onClick={onClic ? () => onClic(l) : undefined}
-                className={`${onClic ? "cursor-pointer hover:bg-blue-50/40" : ""} ${classeLigne?.(l) ?? ""}`}
-              >
-                {colonnes.map((c) => (
-                  <td key={c.titre} className={`px-4 py-3 align-middle text-brand-ink ${c.classe ?? ""}`}>{c.rendu(l)}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-          {pied ? <tfoot className="border-t-2 border-brand-line bg-gray-50 font-bold">{pied}</tfoot> : null}
-        </table>
-      </div>
-      <div className="flex flex-col gap-3 md:hidden print:hidden">
-        {lignes.map((l) => (
-          <div
-            key={cle(l)}
-            onClick={onClic ? () => onClic(l) : undefined}
-            className={`rounded-2xl border border-brand-line bg-white p-4 ${onClic ? "cursor-pointer active:bg-blue-50" : ""} ${classeLigne?.(l) ?? ""}`}
-          >
-            {colonnes
-              .filter((c) => c.mobile !== false)
-              .map((c) => (
-                <div key={c.titre} className="flex items-start justify-between gap-3 py-1 text-sm">
-                  <span className="shrink-0 text-xs font-semibold uppercase text-brand-muted">{c.titre}</span>
-                  <span className="text-right text-brand-ink">{c.rendu(l)}</span>
-                </div>
-              ))}
-          </div>
-        ))}
+          ))}
+        </tbody>
+        {pied ? <tfoot className="border-t-2 border-brand-line bg-gray-50 font-bold">{pied}</tfoot> : null}
+      </table>
+    </div>
+  );
+  return (
+    <>
+      {tableau}
+      <div className={`${vue === "tableau" ? "md:hidden" : ""} print:hidden`}>
+        <div className={GRILLES[grille]}>
+          {lignes.map((l) => (
+            <CarteListe key={cle(l)} onClic={onClic ? () => onClic(l) : undefined} className={classeLigne?.(l) ?? ""}>
+              {carte ? carte(l) : <CarteAuto ligne={l} colonnes={colonnes} />}
+            </CarteListe>
+          ))}
+        </div>
+        {resume ? <div className="mt-3">{resume}</div> : null}
       </div>
     </>
   );

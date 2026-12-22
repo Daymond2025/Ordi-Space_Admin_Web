@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { chaineRequete, dateHeure, exporterCsv, type DroitsStock, type LieuCourt, type Pagine } from "@/lib/stock";
+import { chaineRequete, dateHeure, exporterCsv, type DroitsStock, type LieuCourt, type Pagine, ongletDemande } from "@/lib/stock";
 import { GardeStock } from "@/components/stock/GardeStock";
 import { Badge, BadgeStatut, BarreFiltres, BoutonPrincipal, ChargerPlus, EnTete, Erreur, Onglets, PiedExport, Tableau, Texte, useFiltresStock, usePaginationStock } from "@/components/stock/ui";
 
@@ -28,7 +28,7 @@ export default function TransfertsStock() {
 function Liste({ droits }: { droits: DroitsStock }) {
   const router = useRouter();
   const [filtres, setFiltres] = useFiltresStock();
-  const [onglet, setOnglet] = useState<Onglet>(droits.lieu_id ? "a_recevoir" : "en_transit");
+  const [onglet, setOnglet] = useState<Onglet>(() => ongletDemande<Onglet>(["en_transit", "a_recevoir", "recus", "avec_ecart"], droits.lieu_id ? "a_recevoir" : "en_transit"));
   const chemin = `/admin/stock/transferts${chaineRequete({ onglet, q: filtres.q, lieu_id: filtres.lieu_id, date_debut: filtres.date_debut, date_fin: filtres.date_fin })}`;
   const { lignes, meta, total, charge, finie, erreur, suivante } = usePaginationStock<LigneTransfert, Reponse>(chemin, (d) => d.transferts);
   const c = meta?.compteurs ?? {};
@@ -62,13 +62,13 @@ function Liste({ droits }: { droits: DroitsStock }) {
           classeLigne={(l) => (l.en_retard ? "bg-red-50" : "")}
           vide="Aucun transfert dans cet onglet."
           colonnes={[
-            { titre: "N°", rendu: (l) => <span className="font-semibold">{l.numero}</span> },
+            { titre: "N°", carte: "titre" as const, rendu: (l) => <span className="font-semibold">{l.numero}</span> },
             { titre: "Départ", rendu: (l) => dateHeure(l.date_depart) },
             { titre: "De → Vers", rendu: (l) => <Texte v={`${l.de?.nom ?? "?"} → ${l.vers?.nom ?? "?"}`} /> },
-            { titre: "Articles", classe: "text-right", rendu: (l) => l.articles },
+            { titre: "Articles", carte: "pied" as const, classe: "text-right", rendu: (l) => l.articles },
             { titre: "Créé par", rendu: (l) => l.cree_par },
             {
-              titre: "Statut",
+              titre: "Statut", carte: "statut" as const,
               rendu: (l) => (
                 <span className="flex flex-wrap gap-1">
                   <BadgeStatut statut={l.statut} />

@@ -144,9 +144,9 @@ function Contenu({ droits }: { droits: DroitsStock }) {
             { titre: "Lieu", rendu: (l) => <span className="font-semibold">{l.nom}</span> },
             { titre: "Physique", classe: "text-right", rendu: (l) => l.physique },
             { titre: "Réservé", classe: "text-right", rendu: (l) => l.reserve },
-            { titre: "Disponible", classe: "text-right", rendu: (l) => <Badge ton={l.disponible > 0 ? "vert" : "rouge"}>{l.disponible}</Badge> },
+            { titre: "Disponible", carte: "pied" as const, classe: "text-right", rendu: (l) => <Badge ton={l.disponible > 0 ? "vert" : "rouge"}>{l.disponible}</Badge> },
             { titre: "Publié", rendu: (l) => (l.physique === 0 ? <span className="text-xs text-brand-muted">—</span> : l.disponible > 0 && l.publie < l.disponible ? <Badge ton="orange">Non ({l.disponible - l.publie})</Badge> : <Badge ton="vert">Oui</Badge>) },
-            ...(droits.voit_prix_achat ? [{ titre: "Valeur", classe: "text-right", rendu: (l: Fiche["par_lieu"][number]) => <Montant v={l.valeur ?? null} /> }] : []),
+            ...(droits.voit_prix_achat ? [{ titre: "Valeur", carte: "pied" as const, classe: "text-right", rendu: (l: Fiche["par_lieu"][number]) => <Montant v={l.valeur ?? null} /> }] : []),
           ]}
         />
       ) : null}
@@ -158,9 +158,9 @@ function Contenu({ droits }: { droits: DroitsStock }) {
           onClic={(u) => router.push(`/stock/unites/${u.id}`)}
           vide="Aucune unité pour ce produit."
           colonnes={[
-            { titre: "Numéro de série", rendu: (u) => <span className="font-mono text-xs font-semibold">{u.identifiant}</span> },
+            { titre: "Numéro de série", carte: "titre" as const, rendu: (u) => <span className="font-mono text-xs font-semibold">{u.identifiant}</span> },
             { titre: "Lieu actuel", rendu: (u) => <Texte v={u.lieu?.nom} /> },
-            { titre: "Statut", rendu: (u) => <Badge ton={STATUTS_UNITE[u.statut]?.ton ?? "gris"}>{STATUTS_UNITE[u.statut]?.label ?? u.statut}</Badge> },
+            { titre: "Statut", carte: "statut" as const, rendu: (u) => <Badge ton={STATUTS_UNITE[u.statut]?.ton ?? "gris"}>{STATUTS_UNITE[u.statut]?.label ?? u.statut}</Badge> },
             { titre: "Date d’entrée", rendu: (u) => <Texte v={dateJ(u.date_entree)} /> },
             ...(droits.voit_prix_achat ? [{ titre: "Coûts antérieurs", classe: "text-right", rendu: (u: UniteCourte) => <Montant v={u.couts_anterieurs} /> }] : []),
           ]}

@@ -87,7 +87,7 @@ function Liste() {
             { titre: "Livré le", rendu: (l) => dateJ(l.date_livraison) },
             { titre: "Commande", rendu: (l) => `#${l.commande_id}` },
             {
-              titre: "Produit",
+              titre: "Produit", carte: "titre" as const,
               rendu: (l) => (
                 <span>
                   <span className="font-semibold">{l.produit}</span>
@@ -95,13 +95,13 @@ function Liste() {
                 </span>
               ),
             },
-            { titre: "Circuit", rendu: (l) => <Badge ton="gris">{CIRCUITS[l.circuit] ?? l.circuit}</Badge> },
+            { titre: "Circuit", carte: "statut" as const, rendu: (l) => <Badge ton="gris">{CIRCUITS[l.circuit] ?? l.circuit}</Badge> },
             { titre: "Type", rendu: (l) => libelleType(l.type_transaction) },
-            { titre: "Prix de vente", classe: "text-right", rendu: (l) => <Montant v={l.prix_vente} /> },
+            { titre: "Prix de vente", carte: "pied" as const, classe: "text-right", rendu: (l) => <Montant v={l.prix_vente} /> },
             { titre: "Prix d’achat", classe: "text-right", rendu: (l) => <Montant v={l.prix_achat} /> },
             { titre: "Coûts", classe: "text-right", rendu: (l) => <Montant v={l.total_couts} /> },
             {
-              titre: "Marge réelle",
+              titre: "Marge réelle", carte: "pied" as const,
               classe: "text-right",
               rendu: (l) => (
                 <span className={l.marge_reelle !== null && l.marge_reelle < 0 ? "font-bold text-red-600" : "font-bold"}>
