@@ -13,7 +13,7 @@ const AIDES: Record<string, string> = {
   remises: "Réductions accordées aux clients (Privilège Space).",
   frais_livraison: "Frais de livraison payés par les clients.",
   part_fournisseurs: "Ce qui revient aux fournisseurs sur ces ventes : prix fournisseur, ou prix de vente moins la commission Ordi’Space pour les anciens produits.",
-  cout_achat: "Prix d’achat des appareils du stock propre d’Ordi’Space vendus (module stock).",
+  cout_achat: "Prix fournisseur des appareils d’Ordi’Space vendus (module stock), qu’ils aient été achetés, confiés en dépôt-vente ou sous-traités.",
   cout_livraisons: "Le livreur garde les frais de livraison payés par le client : ils sont donc reversés ici. Quand le module stock a noté le prix réel de la course, c’est ce prix qui compte.",
   frais_stock: "Frais d’approche des appareils et courses de livraison échouées, imputés aux unités vendues (module stock).",
   commissions_points_relais: "Commissions dues aux points relais pour les ventes sorties de chez eux (module stock).",

@@ -265,6 +265,7 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
           { label: "Dettes et créances", href: "/finance/engagements" },
           { label: "Commissions et retraits", href: "/finance/commissions" },
           { label: "Paiements fournisseurs", href: "/finance/fournisseurs" },
+          { label: "Dettes fournisseurs du stock", href: "/finance/dettes-stock" },
         ],
       },
       {

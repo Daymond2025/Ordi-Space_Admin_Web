@@ -11,7 +11,7 @@ import { MontantSigne, Note } from "@/components/comptabilite/ui";
 /** Où aller pour régler chaque dette ou encaisser chaque créance. */
 const LIENS: Record<string, { href: string; label: string }> = {
   fournisseurs: { href: "/finance/fournisseurs", label: "Payer les fournisseurs" },
-  achats_stock: { href: "/stock", label: "Module stock" },
+  achats_stock: { href: "/finance/dettes-stock", label: "Régler les dettes du stock" },
   commerciaux: { href: "/commerciaux/retraits", label: "Retraits des commerciaux" },
   apporteurs: { href: "/livreurs/retraits", label: "Retraits des apporteurs" },
   recruteurs: { href: "/recruteurs", label: "Espace recruteurs" },
