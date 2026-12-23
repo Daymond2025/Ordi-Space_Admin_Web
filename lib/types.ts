@@ -732,6 +732,20 @@ export type PaiementDetail = {
   date_paiement: string | null;
 };
 
+/** Commission du commercial sur une commande, vue Admin (voir Commande::etatCommissionCommercial()). */
+export type CommissionCommandeAdmin = {
+  applicable: boolean;
+  montant: number;
+  calculee: number;
+  manuelle: boolean;
+  creditee: boolean;
+  reprise: boolean;
+  categorie_commercial: string | null;
+  solde_portefeuille: number | null;
+  modifiable: boolean;
+  raison: string | null;
+};
+
 export type CommandeDetailAdmin = {
   id: number;
   /** Qui a saisi la commande — un coordinateur qui vend depuis son application. */
@@ -767,6 +781,8 @@ export type CommandeDetailAdmin = {
   /** Commande programmée : moment où elle a été transmise à la coordination. */
   date_transmission?: string | null;
   commission_commercial?: string | null;
+  /** État de la commission du commercial (détail Admin, modifiable). */
+  commission?: CommissionCommandeAdmin;
   /** Lieu lisible : ville, localité — précision. */
   zone_livraison?: string | null;
   preuve_livraison_url?: string | null;

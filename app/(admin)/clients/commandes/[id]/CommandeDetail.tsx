@@ -44,6 +44,7 @@ import { ModaleSuppressionCommande } from "@/components/ModaleSuppressionCommand
 import { useRetour } from "@/lib/navigation";
 import { SuiviClient } from "./SuiviClient";
 import { CarteDateLivraison } from "./CarteDateLivraison";
+import { CarteCommission } from "./CarteCommission";
 
 const LIBELLE_ROLE: Record<string, string> = {
   administrateur: "Admin",
@@ -379,7 +380,11 @@ export function CommandeDetail({ id }: { id: string }) {
             ) : null}
             <Info label="Coordinateur">{commande.coordinateur ? nomComplet(commande.coordinateur.user) : null}</Info>
             <Info label="Commission commercial">
-              {Number(commande.commission_commercial) > 0 ? `${formaterPrix(commande.commission_commercial ?? 0)} CFA` : null}
+              {commande.commission?.applicable
+                ? `${formaterPrix(commande.commission.montant)} CFA`
+                : Number(commande.commission_commercial) > 0
+                  ? `${formaterPrix(commande.commission_commercial ?? 0)} CFA`
+                  : null}
             </Info>
             <Info label="Total à payer">{formaterPrix(commande.montant_net ?? commande.montant_total)} CFA</Info>
           </div>
@@ -401,6 +406,8 @@ export function CommandeDetail({ id }: { id: string }) {
           </div>
         ) : null}
       </div>
+
+      {token ? <CarteCommission commande={commande} token={token} onModifiee={recharger} /> : null}
 
       <div className="rounded-3xl border border-brand-line bg-white p-6 shadow-none">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
