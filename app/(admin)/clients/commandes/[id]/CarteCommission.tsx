@@ -121,6 +121,15 @@ export function CarteCommission({
             </div>
           </div>
 
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-amber-50/60 px-4 py-3 text-xs text-brand-ink">
+            <span>
+              Payé par le client : <strong>{formaterPrix(commande.montant_net ?? Number(commande.montant_total))} CFA</strong>
+            </span>
+            <span className="text-brand-muted">
+              La commission n&apos;est pas ajoutée à ce montant : elle est déduite du bénéfice d&apos;Ordi&apos;Space.
+            </span>
+          </div>
+
           {succes ? <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">{succes}</p> : null}
 
           {edition ? (

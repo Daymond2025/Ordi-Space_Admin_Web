@@ -379,14 +379,8 @@ export function CommandeDetail({ id }: { id: string }) {
               </Info>
             ) : null}
             <Info label="Coordinateur">{commande.coordinateur ? nomComplet(commande.coordinateur.user) : null}</Info>
-            <Info label="Commission commercial">
-              {commande.commission?.applicable
-                ? `${formaterPrix(commande.commission.montant)} CFA`
-                : Number(commande.commission_commercial) > 0
-                  ? `${formaterPrix(commande.commission_commercial ?? 0)} CFA`
-                  : null}
-            </Info>
-            <Info label="Total à payer">{formaterPrix(commande.montant_net ?? commande.montant_total)} CFA</Info>
+            {/* La commission du commercial n'est jamais facturée au client : elle est détaillée à part (carte Commission). */}
+            <Info label="Total payé par le client">{formaterPrix(commande.montant_net ?? commande.montant_total)} CFA</Info>
           </div>
         </div>
         {bonus.length > 0 ? (
@@ -502,9 +496,14 @@ export function CommandeDetail({ id }: { id: string }) {
             </div>
           ) : null}
           <div className="flex items-center justify-between border-t border-brand-line pt-2">
-            <span className="font-semibold text-brand-ink">Total à payer</span>
+            <span className="font-semibold text-brand-ink">Total à payer par le client</span>
             <span className="font-extrabold text-brand-ink">{formaterPrix(commande.montant_net ?? commande.montant_total)} CFA</span>
           </div>
+          {commande.commission?.applicable ? (
+            <p className="text-[11px] text-brand-muted">
+              Commission du commercial non comprise : elle n&apos;est pas facturée au client, Ordi&apos;Space la prend sur son bénéfice.
+            </p>
+          ) : null}
           {acomptePaye ? (
             <>
               <div className="flex items-center justify-between">
