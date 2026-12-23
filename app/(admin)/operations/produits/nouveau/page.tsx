@@ -19,6 +19,16 @@ import {
   type ChampsBoutique,
 } from "@/components/ChampsBoutiqueProduit";
 import { useRetour } from "@/lib/navigation";
+import { useOptionsStock } from "@/lib/stock";
+import {
+  ENTREE_STOCK_VIDE,
+  SectionEntreeStock,
+  entreeStockVersFormData,
+  erreurEntreeStock,
+  peutSaisirEntree,
+  suiviSerie,
+  type EntreeStock,
+} from "@/components/EntreeStockProduit";
 
 const OPTIONS_LIVRAISON = [
   { value: "physique", label: "Physique" },
@@ -118,6 +128,14 @@ export default function NouveauProduitPage() {
   const [erreurEtape, setErreurEtape] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
   const [etapeActuelle, setEtapeActuelle] = useState(0);
+  const [entreeStock, setEntreeStock] = useState<EntreeStock>(ENTREE_STOCK_VIDE);
+  const optionsStock = useOptionsStock(token);
+
+  // Produit d'Ordi'Space physique + accès Stock (DG ou gestionnaire) : l'entrée de stock part avec la création.
+  const avecEntreeStock = !fournisseurId && typeLivraison === "physique" && peutSaisirEntree(optionsStock);
+  const nomCategorie = categories.find((c) => String(c.id) === categorieId)?.nom_categorie ?? "";
+  const serieSuivie = suiviSerie(nomCategorie, nom);
+  const quantite = Number(stock) || 0;
 
   useEffect(() => {
     if (!token) return;
@@ -153,6 +171,10 @@ export default function NouveauProduitPage() {
     if (etapeActuelle === 1) {
       if (!prix.trim()) return (setErreurEtape("Le prix est obligatoire."), false);
       if (!stock.trim()) return (setErreurEtape("Le stock est obligatoire."), false);
+      if (avecEntreeStock) {
+        const message = erreurEntreeStock(entreeStock, quantite, Number(prix) || 0);
+        if (message) return (setErreurEtape(message), false);
+      }
     }
     setErreurEtape(null);
     return true;
@@ -170,6 +192,11 @@ export default function NouveauProduitPage() {
 
   async function creerProduit() {
     if (!token || !valider()) return;
+    const message = avecEntreeStock ? erreurEntreeStock(entreeStock, quantite, Number(prix) || 0) : null;
+    if (message) {
+      setErreurEtape(message);
+      return;
+    }
 
     setErreur(null);
     setChargement(true);
@@ -185,6 +212,7 @@ export default function NouveauProduitPage() {
     if (dureeGarantie) donnees.append("duree_garantie_mois", dureeGarantie);
     champsVersFormData(donnees, boutique);
     images.forEach((fichier) => donnees.append("images[]", fichier));
+    if (avecEntreeStock) entreeStockVersFormData(donnees, entreeStock, serieSuivie, quantite);
 
     try {
       const produit = await apiFetch<Produit>("/produits", { method: "POST", token, body: donnees });
@@ -270,14 +298,25 @@ export default function NouveauProduitPage() {
         <Carte titre="Prix & vente" sousTitre="Prix d'achat, stock, et conditions de revente par les livreurs">
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
-              <Etiquette>Prix (CFA)</Etiquette>
+              <Etiquette>{fournisseurId ? "Prix (CFA)" : "Prix d’achat unitaire (CFA)"}</Etiquette>
               <input type="number" min="0" value={prix} onChange={(e) => setPrix(e.target.value)} className={CHAMP} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Etiquette>Stock</Etiquette>
+              <Etiquette>{avecEntreeStock && entreeStock.active ? "Quantité reçue" : "Stock"}</Etiquette>
               <input type="number" min="0" value={stock} onChange={(e) => setStock(e.target.value)} className={CHAMP} />
             </div>
           </div>
+
+          {avecEntreeStock && optionsStock ? (
+            <SectionEntreeStock
+              valeurs={entreeStock}
+              onChange={setEntreeStock}
+              options={optionsStock}
+              quantite={quantite}
+              serie={serieSuivie}
+              venteAPerte={Number(boutique.prixVente) > 0 && Number(boutique.prixVente) < (Number(prix) || 0)}
+            />
+          ) : null}
 
           <SectionVente valeurs={boutique} onChange={setBoutique} />
         </Carte>

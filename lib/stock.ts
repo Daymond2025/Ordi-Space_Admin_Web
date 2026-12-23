@@ -64,6 +64,7 @@ export type OptionsStock = {
   categories: { id: number; nom: string; impose_serie: boolean }[];
   communes: { id: number; nom: string }[];
   marques: string[];
+  role?: "dg" | "gestionnaire" | "coordinateur" | "responsable_relais";
 };
 
 // ------------------------------------------------------------- libellés
