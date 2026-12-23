@@ -53,7 +53,7 @@ export default function VentesComptaPage() {
       const d = await apiFetch<Reponse>(`/admin/comptabilite/ventes${chaineRequete({ ...params, tout: 1 })}`, { token });
       exporterCsv(
         "benefice-par-vente",
-        ["Livrée le", "Commande", "Client", "Commercial", "Produits", "Ventes", "Remise", "Frais de livraison", "Part fournisseurs", "Part estimée", "Coût d'achat", "Commission commercial", "Commission point relais", "Commission Boutique", "Parrainage", "Course livreur", "Frais du stock", "Bénéfice", "Payé par le client", "Reste à encaisser"],
+        ["Livrée le", "Commande", "Client", "Commercial", "Produits", "Ventes", "Remise", "Frais de livraison", "Part fournisseurs", "Part estimée", "Coût d'achat", "Commission commercial", "Commission point relais", "Commission Boutique", "Parrainage", "Livraison reversée au livreur", "Frais du stock", "Bénéfice", "Payé par le client", "Reste à encaisser"],
         d.liste.data.map((v) => [
           dateJ(v.date), v.commande_id, v.client, v.commercial, v.produits.join(" + "), v.ventes, v.remise, v.frais_livraison, v.part_fournisseurs,
           v.part_estimee ? "oui" : "", v.cout_achat, v.commission_commercial, v.commission_point_relais ?? 0, v.commission_livreur, v.parrainage, v.cout_livraison ?? 0, v.frais_stock ?? 0, v.benefice, v.encaisse, v.reste_a_encaisser,
@@ -92,7 +92,7 @@ export default function VentesComptaPage() {
             titre="Livraison et frais du stock"
             ton="orange"
             valeur={fcfa((t.cout_livraison ?? 0) + (t.frais_stock ?? 0))}
-            sous={`Courses des livreurs ${fcfa(t.cout_livraison ?? 0)} · frais d’approche et échecs ${fcfa(t.frais_stock ?? 0)}`}
+            sous={`Reversé aux livreurs ${fcfa(t.cout_livraison ?? 0)} · frais d’approche et échecs ${fcfa(t.frais_stock ?? 0)}`}
           />
           <CarteChiffre titre="Bénéfice sur ces ventes" ton={t.benefice < 0 ? "rouge" : "vert"} valeur={<MontantSigne v={t.benefice} />} sous={t.reste_a_encaisser > 0 ? `${fcfa(t.reste_a_encaisser)} pas encore payés par les clients` : "Tout est payé"} />
         </div>
