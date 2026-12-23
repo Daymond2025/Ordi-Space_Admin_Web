@@ -14,8 +14,10 @@ type Tresorerie = {
   encaissements: number;
   decaissements: number;
   flux_net: number;
+  solde_ouverture?: number;
+  solde_cloture?: number;
   granularite: "jour" | "mois";
-  points: { date: string; encaissements: number; decaissements: number }[];
+  points: { date: string; encaissements: number; decaissements: number; solde?: number }[];
   en_attente: { especes_livreurs: BlocEngagement; ventes_non_soldees: BlocEngagement; paiements_en_ligne: { nombre: number; montant: number } };
 };
 
@@ -33,6 +35,8 @@ export default function TresoreriePage() {
       ...entrees.map((l) => [l.libelle, "Entrée", l.montant]),
       ...sorties.map((l) => [l.libelle, "Sortie", -l.montant]),
       ["Solde de la période", "", t.flux_net],
+      ...(t.solde_ouverture !== undefined ? [["Argent disponible en début de période", "", t.solde_ouverture], ["Argent disponible en fin de période", "", t.solde_cloture ?? ""]] : []),
+      ...(t.points.some((p) => p.solde !== undefined) ? [[], ["Date", "Entrées − sorties", "Argent disponible après"], ...t.points.map((p) => [p.date, p.encaissements - p.decaissements, p.solde ?? ""])] : []),
     ]);
   }
 
@@ -45,10 +49,14 @@ export default function TresoreriePage() {
         <p className="py-16 text-center text-sm text-brand-muted">Calcul…</p>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className={`grid gap-3 sm:grid-cols-2 ${t.solde_ouverture !== undefined ? "xl:grid-cols-5" : "xl:grid-cols-3"}`}>
+            {t.solde_ouverture !== undefined ? <CarteChiffre titre="Disponible en début de période" ton="gris" valeur={fcfa(t.solde_ouverture)} /> : null}
             <CarteChiffre titre="Argent entré" valeur={fcfa(t.encaissements)} />
             <CarteChiffre titre="Argent sorti" ton="orange" valeur={fcfa(t.decaissements)} />
             <CarteChiffre titre="Solde de la période" ton={t.flux_net < 0 ? "rouge" : "vert"} valeur={<MontantSigne v={t.flux_net} />} />
+            {t.solde_cloture !== undefined ? (
+              <CarteChiffre titre="Disponible en fin de période" ton={t.solde_cloture < 0 ? "rouge" : "vert"} valeur={fcfa(t.solde_cloture)} sous="Début de période + entrées − sorties" />
+            ) : null}
           </div>
 
           <Carte titre={t.granularite === "jour" ? "Entrées et sorties jour par jour" : "Entrées et sorties mois par mois"}>

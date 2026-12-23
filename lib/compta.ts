@@ -68,6 +68,11 @@ export type Vente = {
   commission_commercial: number;
   commission_livreur: number;
   parrainage: number;
+  /** Course payée au livreur (module stock). */
+  cout_livraison?: number;
+  commission_point_relais?: number;
+  /** Frais d'approche et courses échouées des unités vendues (module stock). */
+  frais_stock?: number;
   benefice: number;
   part_estimee: boolean;
   cout_inconnu: boolean;
@@ -87,6 +92,10 @@ export type Ecriture = {
   commande_id: number | null;
   reference: string | null;
   montant: number;
+  /** Argent disponible juste après cette entrée/sortie (null pour un revenu ou une charge). */
+  solde_tresorerie?: number | null;
+  /** Bénéfice de la période jusqu'à ce revenu/cette charge compris (null pour un mouvement d'argent). */
+  resultat_cumule?: number | null;
 };
 
 export type { Pagine };

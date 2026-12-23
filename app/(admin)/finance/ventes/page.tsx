@@ -10,7 +10,7 @@ import { Badge, CarteChiffre, ChargerPlus, EnTete, Erreur, messageErreur, PiedEx
 import { BarrePeriode, MontantSigne, Note } from "@/components/comptabilite/ui";
 
 type Reponse = {
-  totaux: { commandes: number; ventes: number; remise: number; frais_livraison: number; part_fournisseurs: number; cout_achat: number; commission_commercial: number; commission_livreur: number; parrainage: number; benefice: number; reste_a_encaisser: number };
+  totaux: { commandes: number; ventes: number; remise: number; frais_livraison: number; part_fournisseurs: number; cout_achat: number; commission_commercial: number; commission_livreur: number; parrainage: number; cout_livraison?: number; commission_point_relais?: number; frais_stock?: number; benefice: number; reste_a_encaisser: number };
   liste: Pagine<Vente>;
 };
 
@@ -53,10 +53,10 @@ export default function VentesComptaPage() {
       const d = await apiFetch<Reponse>(`/admin/comptabilite/ventes${chaineRequete({ ...params, tout: 1 })}`, { token });
       exporterCsv(
         "benefice-par-vente",
-        ["Livrée le", "Commande", "Client", "Commercial", "Produits", "Ventes", "Remise", "Frais de livraison", "Part fournisseurs", "Part estimée", "Coût d'achat", "Commission commercial", "Commission Boutique", "Parrainage", "Bénéfice", "Payé par le client", "Reste à encaisser"],
+        ["Livrée le", "Commande", "Client", "Commercial", "Produits", "Ventes", "Remise", "Frais de livraison", "Part fournisseurs", "Part estimée", "Coût d'achat", "Commission commercial", "Commission point relais", "Commission Boutique", "Parrainage", "Course livreur", "Frais du stock", "Bénéfice", "Payé par le client", "Reste à encaisser"],
         d.liste.data.map((v) => [
           dateJ(v.date), v.commande_id, v.client, v.commercial, v.produits.join(" + "), v.ventes, v.remise, v.frais_livraison, v.part_fournisseurs,
-          v.part_estimee ? "oui" : "", v.cout_achat, v.commission_commercial, v.commission_livreur, v.parrainage, v.benefice, v.encaisse, v.reste_a_encaisser,
+          v.part_estimee ? "oui" : "", v.cout_achat, v.commission_commercial, v.commission_point_relais ?? 0, v.commission_livreur, v.parrainage, v.cout_livraison ?? 0, v.frais_stock ?? 0, v.benefice, v.encaisse, v.reste_a_encaisser,
         ]),
       );
     } catch (e) {
@@ -79,10 +79,21 @@ export default function VentesComptaPage() {
       </BarrePeriode>
 
       {t ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <CarteChiffre titre="Ventes livrées" valeur={t.commandes} sous={`${fcfa(t.ventes + t.frais_livraison - t.remise)} facturés aux clients`} />
           <CarteChiffre titre="Reversé aux fournisseurs" ton="orange" valeur={fcfa(t.part_fournisseurs + t.cout_achat)} sous={t.cout_achat ? `dont ${fcfa(t.cout_achat)} de coût d’achat du stock` : undefined} />
-          <CarteChiffre titre="Commissions et parrainage" ton="orange" valeur={fcfa(t.commission_commercial + t.commission_livreur + t.parrainage)} />
+          <CarteChiffre
+            titre="Commissions et parrainage"
+            ton="orange"
+            valeur={fcfa(t.commission_commercial + (t.commission_point_relais ?? 0) + t.commission_livreur + t.parrainage)}
+            sous={`dont ${fcfa(t.commission_commercial)} aux commerciaux${t.commission_point_relais ? `, ${fcfa(t.commission_point_relais)} aux points relais` : ""}`}
+          />
+          <CarteChiffre
+            titre="Livraison et frais du stock"
+            ton="orange"
+            valeur={fcfa((t.cout_livraison ?? 0) + (t.frais_stock ?? 0))}
+            sous={`Courses des livreurs ${fcfa(t.cout_livraison ?? 0)} · frais d’approche et échecs ${fcfa(t.frais_stock ?? 0)}`}
+          />
           <CarteChiffre titre="Bénéfice sur ces ventes" ton={t.benefice < 0 ? "rouge" : "vert"} valeur={<MontantSigne v={t.benefice} />} sous={t.reste_a_encaisser > 0 ? `${fcfa(t.reste_a_encaisser)} pas encore payés par les clients` : "Tout est payé"} />
         </div>
       ) : null}
@@ -116,7 +127,25 @@ export default function VentesComptaPage() {
               </span>
             ),
           },
-          { titre: "Commissions", classe: "text-right", rendu: (v) => { const x = v.commission_commercial + v.commission_livreur + v.parrainage; return <MontantSigne v={x} signe={x ? "−" : undefined} />; } },
+          {
+            titre: "Commissions",
+            classe: "text-right",
+            rendu: (v) => {
+              const x = v.commission_commercial + (v.commission_point_relais ?? 0) + v.commission_livreur + v.parrainage;
+              return (
+                <span>
+                  <MontantSigne v={x} signe={x ? "−" : undefined} />
+                  {v.commission_commercial ? <span className="block text-[11px] text-brand-muted">commercial {fcfa(v.commission_commercial)}</span> : null}
+                  {v.commission_point_relais ? <span className="block text-[11px] text-brand-muted">point relais {fcfa(v.commission_point_relais)}</span> : null}
+                </span>
+              );
+            },
+          },
+          {
+            titre: "Livraison et stock",
+            classe: "text-right",
+            rendu: (v) => { const x = (v.cout_livraison ?? 0) + (v.frais_stock ?? 0); return <MontantSigne v={x} signe={x ? "−" : undefined} />; },
+          },
           { titre: "Bénéfice", classe: "text-right", rendu: (v) => <MontantSigne v={v.benefice} className={`font-bold ${v.benefice < 0 ? "text-red-600" : "text-emerald-700"}`} /> },
           {
             titre: "Encaissement",

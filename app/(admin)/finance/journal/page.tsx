@@ -13,6 +13,7 @@ import { BarrePeriode, MontantSigne } from "@/components/comptabilite/ui";
 type Reponse = {
   categories: { cle: string; libelle: string; nature: Nature }[];
   totaux: { produits: number; charges: number; encaissements: number; decaissements: number };
+  soldes?: { tresorerie_ouverture: number; tresorerie_cloture: number };
   liste: Pagine<Ecriture>;
 };
 
@@ -50,9 +51,10 @@ function Journal() {
     if (!token) return;
     try {
       const d = await apiFetch<Reponse>(`/admin/comptabilite/journal${chaineRequete({ ...params, tout: 1 })}`, { token });
-      exporterCsv("journal-comptable", ["Date", "Nature", "Catégorie", "Libellé", "Tiers", "Commande", "Référence", "Montant (FCFA)", "Montant signé"], d.liste.data.map((e) => [
+      exporterCsv("journal-comptable", ["Date", "Nature", "Catégorie", "Libellé", "Tiers", "Commande", "Référence", "Montant (FCFA)", "Montant signé", "Trésorerie après", "Résultat cumulé"], d.liste.data.map((e) => [
         dateJ(e.date), NATURES[e.nature].label, e.libelle_categorie, e.libelle, e.tiers, e.commande_id, e.reference, e.montant,
         NATURES[e.nature].signe === "−" ? -e.montant : e.montant,
+        e.solde_tresorerie ?? "", e.resultat_cumule ?? "",
       ]));
     } catch (e) {
       setErreurExport(messageErreur(e));
@@ -83,6 +85,16 @@ function Journal() {
           <CarteChiffre titre="Sorties d’argent" ton="rouge" valeur={fcfa(meta.totaux.decaissements)} />
         </div>
       ) : null}
+      {meta?.soldes ? (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <CarteChiffre titre="Argent disponible en début de période" valeur={fcfa(meta.soldes.tresorerie_ouverture)} />
+          <CarteChiffre titre="Argent disponible en fin de période" ton={meta.soldes.tresorerie_cloture < 0 ? "rouge" : "vert"} valeur={fcfa(meta.soldes.tresorerie_cloture)} />
+          <CarteChiffre titre="Bénéfice de la période" ton={meta.totaux.produits - meta.totaux.charges < 0 ? "rouge" : "vert"} valeur={fcfa(meta.totaux.produits - meta.totaux.charges)} />
+        </div>
+      ) : null}
+      <p className="-mt-2 text-xs text-brand-muted">
+        Chaque ligne indique ce qui reste après l’opération : l’argent disponible pour une entrée ou une sortie d’argent, le bénéfice cumulé de la période pour un revenu ou une charge (calculés sur toutes les opérations, même filtrées).
+      </p>
 
       <Erreur message={erreur ?? erreurExport} />
       <Tableau
@@ -119,6 +131,21 @@ function Journal() {
               // Une reprise (commission annulée) est une charge négative : elle s'ajoute au résultat.
               const moins = (NATURES[e.nature].signe === "−") !== (e.montant < 0);
               return <MontantSigne v={e.montant} signe={moins ? "−" : "+"} className={`font-semibold ${moins ? "text-orange-700" : "text-brand-ink"}`} />;
+            },
+          },
+          {
+            titre: "Reste après",
+            classe: "text-right",
+            rendu: (e) => {
+              const tresorerie = e.solde_tresorerie !== null && e.solde_tresorerie !== undefined;
+              const v = tresorerie ? e.solde_tresorerie : e.resultat_cumule;
+              if (v === null || v === undefined) return "—";
+              return (
+                <span className="whitespace-nowrap">
+                  <span className={`font-semibold ${v < 0 ? "text-rose-600" : "text-brand-ink"}`}>{fcfa(v)}</span>
+                  <span className="block text-[11px] text-brand-muted">{tresorerie ? "argent disponible" : "bénéfice cumulé"}</span>
+                </span>
+              );
             },
           },
         ]}

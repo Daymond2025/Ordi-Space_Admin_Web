@@ -14,10 +14,13 @@ const AIDES: Record<string, string> = {
   frais_livraison: "Frais de livraison payés par les clients.",
   part_fournisseurs: "Ce qui revient aux fournisseurs sur ces ventes : prix fournisseur, ou prix de vente moins la commission Ordi’Space pour les anciens produits.",
   cout_achat: "Prix d’achat des appareils du stock propre d’Ordi’Space vendus (module stock).",
+  cout_livraisons: "Ce qu’Ordi’Space a payé aux livreurs pour les courses des ventes livrées (module stock). Les frais facturés au client sont comptés plus haut.",
+  frais_stock: "Frais d’approche des appareils et courses de livraison échouées, imputés aux unités vendues (module stock).",
+  commissions_points_relais: "Commissions dues aux points relais pour les ventes sorties de chez eux (module stock).",
   cessions_partenaires: "Approvisionnements payés par les partenaires, au prix de cession.",
   commissions_externes: "Commission due par les fournisseurs sur leurs ventes faites hors plateforme.",
   garantix: "Abonnements Garantix payés par les clients.",
-  commissions_commerciaux: "Commissions créditées aux commerciaux sur les ventes livrées.",
+  commissions_commerciaux: "Commissions créditées aux commerciaux sur les ventes livrées, corrections de l’admin comprises, reprises déduites. Jamais facturées au client : elles sont prises sur le bénéfice.",
   commissions_livreurs: "Commissions des livreurs, revendeurs et techniciens sur les ventes de leur Boutique.",
   remuneration_recruteurs: "Commissions et paiements hebdomadaires des recruteurs.",
   parrainage: "Crédits versés aux clients parrains quand leur filleul est livré.",
@@ -62,7 +65,9 @@ export default function CompteResultatPage() {
                 <SousTotal label="Chiffre d’affaires net" v={c.chiffre_affaires_net} aide="Ce que les clients doivent payer pour les ventes livrées." />
                 <Ligne l={l("part_fournisseurs")} />
                 <Ligne l={l("cout_achat")} />
-                <SousTotal label="Marge sur les ventes" v={c.marge_ventes} aide="Ce qui reste à Ordi’Space une fois les fournisseurs payés." />
+                <Ligne l={l("cout_livraisons")} />
+                <Ligne l={l("frais_stock")} />
+                <SousTotal label="Marge sur les ventes" v={c.marge_ventes} aide="Ce qui reste à Ordi’Space une fois les fournisseurs, le stock et les livreurs payés." />
                 <Groupe titre="2. Autres revenus" />
                 <Ligne l={l("cessions_partenaires")} />
                 <Ligne l={l("commissions_externes")} />
@@ -70,6 +75,7 @@ export default function CompteResultatPage() {
                 <SousTotal label="Revenus d’Ordi’Space" v={c.revenus} />
                 <Groupe titre="3. Commissions et récompenses versées" />
                 <Ligne l={l("commissions_commerciaux")} />
+                <Ligne l={l("commissions_points_relais")} />
                 <Ligne l={l("commissions_livreurs")} />
                 <Ligne l={l("remuneration_recruteurs")} />
                 <Ligne l={l("parrainage")} />
