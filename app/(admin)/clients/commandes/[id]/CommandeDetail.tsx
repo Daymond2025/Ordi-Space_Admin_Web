@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { CarteFrais, ConfirmerFrais, type Frais } from "./FraisComptables";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import {
@@ -185,6 +186,7 @@ export function CommandeDetail({ id }: { id: string }) {
   const [enCours, setEnCours] = useState(false);
 
   const [changementOuvert, setChangementOuvert] = useState(false);
+  const [fraisOuvert, setFraisOuvert] = useState(false);
   const [statutChoisi, setStatutChoisi] = useState<StatutCommande | "">("");
   const [livreurChoisi, setLivreurChoisi] = useState("");
   const [paiementOuvert, setPaiementOuvert] = useState(false);
@@ -209,7 +211,7 @@ export function CommandeDetail({ id }: { id: string }) {
     );
   }, [token]);
 
-  async function appliquerStatut() {
+  async function appliquerStatut(frais?: Partial<Frais> | null) {
     if (!token || !statutChoisi) return;
     if (statutChoisi === "en_livraison" && !livreurChoisi) return;
 
@@ -222,8 +224,10 @@ export function CommandeDetail({ id }: { id: string }) {
         body: {
           statut_commande: statutChoisi,
           ...(statutChoisi === "en_livraison" ? { livreur_id: Number(livreurChoisi) } : {}),
+          ...(frais ? { frais } : {}),
         },
       });
+      setFraisOuvert(false);
       setChangementOuvert(false);
       setStatutChoisi("");
       setLivreurChoisi("");
@@ -568,7 +572,7 @@ export function CommandeDetail({ id }: { id: string }) {
 
                 <button
                   type="button"
-                  onClick={appliquerStatut}
+                  onClick={() => (statutChoisi === "livree" || statutChoisi === "annulee" ? setFraisOuvert(true) : appliquerStatut())}
                   disabled={enCours || !statutChoisi || (statutChoisi === "en_livraison" && !livreurChoisi)}
                   className="mt-3 flex h-10 w-full items-center justify-center rounded-xl bg-brand-ink text-xs font-semibold text-white disabled:opacity-40"
                 >
@@ -578,6 +582,13 @@ export function CommandeDetail({ id }: { id: string }) {
             ) : null}
           </div>
         </div>
+
+        {fraisOuvert && token && (statutChoisi === "livree" || statutChoisi === "annulee") ? (
+          <ConfirmerFrais token={token} commandeId={id} statut={statutChoisi} enCours={enCours} onAnnuler={() => setFraisOuvert(false)} onConfirmer={(f) => appliquerStatut(f)} />
+        ) : null}
+        {token && (commande.statut_commande === "livree" || commande.statut_commande === "annulee") ? (
+          <CarteFrais key={commande.statut_commande} token={token} commandeId={id} annulee={commande.statut_commande === "annulee"} />
+        ) : null}
 
         {commande.statut_commande === "annulee" ? (
           <div className="mt-6 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600">

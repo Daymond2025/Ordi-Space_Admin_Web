@@ -249,11 +249,21 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
   "/finance": {
     titre: "Comptabilité",
     rechercheLabel: "Recherche comptabilité",
-    racine: { label: "Tableau de bord", href: "/finance" },
+    racine: { label: "Accueil", href: "/finance" },
     groupes: [
+      {
+        label: "Gestion",
+        elements: [
+          { label: "Investissements", href: "/finance/investissements" },
+          { label: "Dépenses", href: "/finance/depenses" },
+          { label: "À payer", href: "/finance/a-payer" },
+          { label: "Objectifs", href: "/finance/objectifs" },
+        ],
+      },
       {
         label: "Résultat",
         elements: [
+          { label: "Graphiques sur 12 mois", href: "/finance/analyse" },
           { label: "Compte de résultat", href: "/finance/resultat" },
           { label: "Bénéfice par vente", href: "/finance/ventes" },
         ],

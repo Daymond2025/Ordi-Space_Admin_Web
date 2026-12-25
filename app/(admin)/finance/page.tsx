@@ -1,132 +1,304 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { chaineRequete, fcfa, pct } from "@/lib/stock";
-import { moisCourt, useCompta, usePeriodeCompta, variation, type Synthese } from "@/lib/compta";
-import { Carte, CarteChiffre, EnTete, Erreur } from "@/components/stock/ui";
-import { BarrePeriode, BarresEntreesSorties, BarresSignees, MontantSigne, Note, Variation } from "@/components/comptabilite/ui";
+import { chaineRequete } from "@/lib/stock";
+import {
+  API_COMPTA,
+  LIBELLE_ACTION,
+  LIBELLE_NATURE,
+  bornes,
+  dateCourte,
+  libelle,
+  usePeriodeSaisie,
+  useRessource,
+  type Accueil,
+  type Operation,
+  type Reglages,
+  type Trace,
+  type Verification,
+} from "@/lib/compta-saisies";
+import { ArtPortefeuille, BarrePeriode, Chargement, CptShell, F, I, Tuile, Trait, signe, useAjout } from "@/components/comptabilite/cpt";
+import { FormDepense, FormSecuriser, FormVerifier } from "@/components/comptabilite/formulaires";
+import { SyntheseResultats, exporterBilan } from "@/components/comptabilite/resultats";
 
-/** Tableau de bord du gestionnaire de comptabilité. */
-export default function ComptabilitePage() {
-  const { token } = useAuth();
-  const [filtres, setFiltres] = usePeriodeCompta();
-  const { data: s, erreur } = useCompta<Synthese>(token, `/admin/comptabilite/synthese${chaineRequete({ date_debut: filtres.date_debut, date_fin: filtres.date_fin })}`);
-  const c = s?.chiffres;
-  const m = (cle: string) => s?.resultat.find((l) => l.cle === cle)?.montant ?? 0;
+const VUES = [
+  { id: "ensemble", label: "Vue d'ensemble", icone: I.graph },
+  { id: "comptes", label: "Disposition des comptes", icone: I.wal },
+  { id: "resultats", label: "Nos résultats", icone: I.graph },
+  { id: "historique", label: "Historique", icone: I.hist },
+];
 
+export default function AccueilComptabilitePage() {
   return (
-    <div className="flex flex-col gap-5">
-      <EnTete titre="Comptabilité" description="Ce que vend Ordi’Space, ce qu’elle gagne, ce qu’elle reverse et l’argent qui entre et qui sort — calculé à partir des données de la plateforme." />
-      <BarrePeriode filtres={filtres} onChange={setFiltres} />
-      <Erreur message={erreur} />
-
-      {!s || !c ? (
-        <p className="py-16 text-center text-sm text-brand-muted">Calcul de la comptabilité…</p>
-      ) : (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <CarteChiffre
-              titre="Bénéfice d’Ordi’Space"
-              ton={c.benefice < 0 ? "rouge" : "vert"}
-              valeur={<MontantSigne v={c.benefice} className={c.benefice < 0 ? "text-red-600" : ""} />}
-              sous={<>{c.taux_benefice !== null ? `${pct(c.taux_benefice)} du chiffre d’affaires · ` : ""}<Variation v={variation(c.benefice, s.precedente.benefice)} /></>}
-            />
-            <CarteChiffre
-              titre="Chiffre d’affaires net"
-              valeur={fcfa(c.chiffre_affaires_net)}
-              sous={<>{c.commandes_livrees} vente{c.commandes_livrees > 1 ? "s" : ""} livrée{c.commandes_livrees > 1 ? "s" : ""} · <Variation v={variation(c.chiffre_affaires_net, s.precedente.chiffre_affaires_net)} /></>}
-            />
-            <CarteChiffre titre="Argent entré" valeur={fcfa(c.encaissements)} sous={<>Sorti : {fcfa(c.decaissements)}</>} />
-            <CarteChiffre
-              titre="Solde de trésorerie"
-              ton={c.flux_net < 0 ? "orange" : "bleu"}
-              valeur={<MontantSigne v={c.flux_net} />}
-              sous="Entrées moins sorties sur la période"
-            />
-          </div>
-
-          {c.parts_estimees.commandes > 0 ? (
-            <Note ton="orange">
-              {c.parts_estimees.commandes} vente{c.parts_estimees.commandes > 1 ? "s" : ""} livrée{c.parts_estimees.commandes > 1 ? "s" : ""} sans part fournisseur enregistrée : la part ({fcfa(c.parts_estimees.montant)}) est estimée à partir du prix fournisseur.{" "}
-              <Link href="/finance/ventes" className="font-semibold underline">Voir les ventes</Link>
-            </Note>
-          ) : null}
-          {c.ventes_sans_cout.commandes > 0 ? (
-            <Note ton="orange">
-              {c.ventes_sans_cout.commandes} vente{c.ventes_sans_cout.commandes > 1 ? "s" : ""} de produits Ordi’Space ({fcfa(c.ventes_sans_cout.montant)}) sans coût d’achat enregistré dans le stock : leur bénéfice est surestimé.
-            </Note>
-          ) : null}
-          {m("cessions_partenaires") > 0 ? (
-            <Note>Les ventes aux partenaires ({fcfa(m("cessions_partenaires"))}) sont comptées au prix de cession : leur coût d’achat n’est pas enregistré dans la plateforme.</Note>
-          ) : null}
-
-          <div className="grid gap-5 xl:grid-cols-5">
-            <Carte titre="Comment se forme le bénéfice" className="xl:col-span-2" action={<Link href="/finance/resultat" className="text-sm font-semibold text-[color:var(--brand-blue-end)]">Détail →</Link>}>
-              <ul className="flex flex-col divide-y divide-brand-line text-sm">
-                <Etape label="Chiffre d’affaires net" aide="Ventes livrées − remises + frais de livraison" v={c.chiffre_affaires_net} fort />
-                <Etape label="Part reversée aux fournisseurs" v={-m("part_fournisseurs")} />
-                {m("cout_achat") ? <Etape label="Coût d’achat du stock Ordi’Space" v={-m("cout_achat")} /> : null}
-                <Etape label="Marge sur les ventes" v={c.marge_ventes} fort />
-                <Etape label="Autres revenus" aide="Partenaires, commissions externes, Garantix" v={c.revenus - c.marge_ventes} />
-                <Etape label="Commissions et récompenses" aide="Commerciaux, apporteurs, recruteurs, parrainage" v={-c.charges} />
-                <Etape label="Bénéfice d’Ordi’Space" v={c.benefice} total />
-              </ul>
-            </Carte>
-            <Carte titre="Bénéfice des 12 derniers mois" className="xl:col-span-3">
-              <BarresSignees
-                libelle="Bénéfice mensuel"
-                points={s.evolution.map((e) => ({ x: moisCourt(e.mois), y: e.benefice, info: <span className="block text-brand-muted">CA net : {fcfa(e.chiffre_affaires_net)}</span> }))}
-              />
-            </Carte>
-          </div>
-
-          <div className="grid gap-5 xl:grid-cols-5">
-            <Carte titre="Argent entré et sorti — 12 derniers mois" className="xl:col-span-3" action={<Link href="/finance/tresorerie" className="text-sm font-semibold text-[color:var(--brand-blue-end)]">Trésorerie →</Link>}>
-              <BarresEntreesSorties points={s.evolution.map((e) => ({ x: moisCourt(e.mois), entrees: e.encaissements, sorties: e.decaissements }))} />
-            </Carte>
-            <Carte titre="Dettes et créances aujourd’hui" className="xl:col-span-2" action={<Link href="/finance/engagements" className="text-sm font-semibold text-[color:var(--brand-blue-end)]">Détail →</Link>}>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-orange-50 p-3">
-                  <p className="text-xs font-semibold text-orange-800">Ordi’Space doit</p>
-                  <p className="text-lg font-extrabold text-orange-900">{fcfa(s.engagements.total_a_payer)}</p>
-                </div>
-                <div className="rounded-xl bg-blue-50 p-3">
-                  <p className="text-xs font-semibold text-blue-800">On doit à Ordi’Space</p>
-                  <p className="text-lg font-extrabold text-blue-900">{fcfa(s.engagements.total_a_recevoir)}</p>
-                </div>
-              </div>
-              <ul className="mt-3 flex flex-col divide-y divide-brand-line text-sm">
-                {[...s.engagements.a_payer, ...s.engagements.a_recevoir]
-                  .filter((b) => b.montant > 0)
-                  .sort((a, b) => b.montant - a.montant)
-                  .slice(0, 6)
-                  .map((b) => (
-                    <li key={b.cle} className="flex items-center justify-between gap-3 py-2">
-                      <span className="text-brand-ink">{b.libelle}</span>
-                      <span className={`whitespace-nowrap font-semibold ${s.engagements.a_payer.includes(b) ? "text-orange-700" : "text-blue-700"}`}>{fcfa(b.montant)}</span>
-                    </li>
-                  ))}
-              </ul>
-              {s.engagements.retraits_en_attente > 0 ? (
-                <p className="mt-2 text-xs text-brand-muted">Dont {fcfa(s.engagements.retraits_en_attente)} de demandes de retrait en attente.</p>
-              ) : null}
-            </Carte>
-          </div>
-        </>
-      )}
-    </div>
+    <Suspense fallback={null}>
+      <AccueilComptabilite />
+    </Suspense>
   );
 }
 
-function Etape({ label, aide, v, fort, total }: { label: string; aide?: string; v: number; fort?: boolean; total?: boolean }) {
+function AccueilComptabilite() {
+  const { token } = useAuth();
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const vue = VUES.some((v) => v.id === params.get("vue")) ? (params.get("vue") as string) : "ensemble";
+  const [p, setP] = usePeriodeSaisie("semaine");
+  const b = bornes(p);
+  const { data: a, erreur, recharger } = useRessource<Accueil>(token, `${API_COMPTA}/accueil${chaineRequete(b)}`);
+  const { data: reglages } = useRessource<Reglages>(token, `${API_COMPTA}/reglages`);
+  const [depense, setDepense] = useAjout("depense");
+  const [verifier, setVerifier] = useAjout("verifier");
+  const [securiser, setSecuriser] = useAjout("securiser");
+  const allerVue = (id: string) => router.replace(`${pathname}${id === "ensemble" ? "" : `?vue=${id}`}`, { scroll: false });
+  const fait = (fermer: (v: boolean) => void) => () => {
+    fermer(false);
+    recharger();
+  };
+
   return (
-    <li className={`flex items-start justify-between gap-3 py-2.5 ${total ? "rounded-xl border-t-0 bg-emerald-50 px-3" : ""}`}>
-      <span>
-        <span className={fort || total ? "font-bold text-brand-ink" : "text-brand-ink"}>{label}</span>
-        {aide ? <span className="block text-xs text-brand-muted">{aide}</span> : null}
-      </span>
-      <MontantSigne v={v} signe={fort || total ? undefined : v < 0 ? "−" : "+"} className={`${fort || total ? "font-bold" : ""} ${total && v < 0 ? "text-red-600" : total ? "text-emerald-800" : ""}`} />
-    </li>
+    <CptShell titre={null} sous="Toutes les données viennent de la plateforme et de vos saisies">
+      {!a ? (
+        <Chargement erreur={erreur} />
+      ) : (
+        <>
+          <section className="hero">
+            <div>
+              <h2>
+                Tout ce <em>qu&apos;on a</em>
+              </h2>
+              <Trait />
+              <div className={`num${a.tout_ce_quon_a < 0 ? " neg" : ""}`}>{signe(a.tout_ce_quon_a)}</div>
+              <p className="sous">Argent disponible, montant sécurisé et produits, moins ce qu&apos;on doit payer</p>
+              <div className="secu">
+                <i>{I.cad}</i>
+                <div>
+                  <small>Montant sécurisé</small>
+                  <b>{F(a.montant_securise)}</b>
+                </div>
+                <button type="button" className="btn pri mini" onClick={() => setSecuriser(true)}>
+                  Sécuriser un montant
+                </button>
+              </div>
+            </div>
+            <div className="art">
+              <ArtPortefeuille />
+            </div>
+          </section>
+
+          <div className="g4" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+            <button type="button" className="tuile" style={{ "--c": "#d06a00", alignItems: "center", border: 0 } as React.CSSProperties} onClick={() => setDepense(true)}>
+              <i className="ico">{I.rec}</i>
+              <span>Dépense</span>
+            </button>
+            <button type="button" className="tuile" style={{ "--c": "#0a8a5f", alignItems: "center", border: 0 } as React.CSSProperties} onClick={() => setVerifier(true)}>
+              <i className="ico">{I.ok}</i>
+              <span>Vérifier</span>
+            </button>
+            <button type="button" className="tuile" style={{ "--c": "#1769e6", alignItems: "center", border: 0 } as React.CSSProperties} onClick={() => setSecuriser(true)}>
+              <i className="ico">{I.cad}</i>
+              <span>Sécuriser</span>
+            </button>
+            <Link href="/finance/investissements?ajout=investissement" className="tuile" style={{ "--c": "#6246ea", alignItems: "center" } as React.CSSProperties}>
+              <i className="ico">{I.box}</i>
+              <span>Investir</span>
+            </Link>
+          </div>
+
+          <nav className="seg vues" aria-label="Vues de l'accueil">
+            {VUES.map((v) => (
+              <button key={v.id} type="button" aria-pressed={vue === v.id} onClick={() => allerVue(v.id)}>
+                {v.label}
+              </button>
+            ))}
+          </nav>
+
+          {vue === "ensemble" ? <VueEnsemble a={a} periode={libelle(p)} /> : null}
+          {vue === "comptes" ? <VueComptes a={a} token={token} onVerifier={() => setVerifier(true)} /> : null}
+          {vue === "resultats" ? (
+            <section className="carte">
+              <header>
+                <div>
+                  <h3>Nos résultats</h3>
+                  <p className="mut petit">Les ventes livrées et payées, les frais, les dépenses et ce qu&apos;on a gagné</p>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" className="btn mini" onClick={() => window.print()}>
+                    Bilan PDF
+                  </button>
+                  <button type="button" className="btn mini" onClick={() => exporterBilan(a, libelle(p))}>
+                    Bilan Excel
+                  </button>
+                </div>
+              </header>
+              <BarrePeriode p={p} onChange={setP} />
+              <SyntheseResultats a={a} />
+              <p className="mut petit" style={{ marginTop: 12 }}>
+                {a.chiffres.commandes_livrees} commande{a.chiffres.commandes_livrees > 1 ? "s" : ""} livrée{a.chiffres.commandes_livrees > 1 ? "s" : ""} et payée{a.chiffres.commandes_livrees > 1 ? "s" : ""} ·{" "}
+                <Link href="/finance/ventes" style={{ color: "var(--act)", fontWeight: 600 }}>
+                  Bénéfice de chaque commande
+                </Link>{" "}
+                ·{" "}
+                <Link href="/finance/resultat" style={{ color: "var(--act)", fontWeight: 600 }}>
+                  Compte de résultat détaillé
+                </Link>
+              </p>
+            </section>
+          ) : null}
+          {vue === "historique" ? <VueHistorique token={token} p={p} setP={setP} /> : null}
+        </>
+      )}
+
+      {depense && token ? <FormDepense token={token} reglages={reglages} onFermer={() => setDepense(false)} onFait={fait(setDepense)} /> : null}
+      {verifier && token && a ? <FormVerifier token={token} reglages={reglages} attendu={a.argent_disponible.montant} onFermer={() => setVerifier(false)} onFait={fait(setVerifier)} /> : null}
+      {securiser && token && a ? (
+        <FormSecuriser token={token} reglages={reglages} disponible={a.argent_disponible.montant} securise={a.montant_securise} onFermer={() => setSecuriser(false)} onFait={fait(setSecuriser)} />
+      ) : null}
+    </CptShell>
+  );
+}
+
+function VueEnsemble({ a, periode }: { a: Accueil; periode: string }) {
+  const c = a.chiffres;
+  return (
+    <>
+      <div className="g4">
+        <Tuile icone={I.wal} couleur="#0a8a5f" label="Argent disponible" valeur={signe(a.argent_disponible.montant)} aide="Sur tous les comptes et en espèces" href="/finance?vue=comptes" />
+        <Tuile icone={I.graph} couleur="#1769e6" label="Chiffre d'affaires" valeur={F(c.chiffre_affaires_net)} aide={`Vendu, livré et payé · ${c.commandes_livrees} commande${c.commandes_livrees > 1 ? "s" : ""}`} href="/finance/ventes" />
+        <Tuile icone={I.box} couleur="#6246ea" label="Argent dans les produits" valeur={F(a.argent_produits.total)} aide="Pas encore vendu, toujours à nous" href="/finance/investissements" />
+        <Tuile icone={I.rec} couleur="#c01f3c" label="Argent qu'on doit payer" valeur={F(a.a_payer.total)} aide="Commissions, livraisons, fournisseurs, charges" href="/finance/a-payer" />
+      </div>
+      <SyntheseResultats a={a} />
+      <p className="mut petit" style={{ marginTop: 10 }}>
+        Résultats : <span style={{ textTransform: "capitalize" }}>{periode}</span>. Changez de période dans « Nos résultats ».{" "}
+        <Link href="/finance/analyse" style={{ color: "var(--act)", fontWeight: 600 }}>
+          Graphiques sur 12 mois
+        </Link>
+      </p>
+    </>
+  );
+}
+
+function VueComptes({ a, token, onVerifier }: { a: Accueil; token: string | null; onVerifier: () => void }) {
+  const { data: verifs } = useRessource<Verification[]>(token, `${API_COMPTA}/verifications`);
+  const d = a.argent_disponible.derniere_verification;
+  return (
+    <>
+      <section className="carte">
+        <header>
+          <div>
+            <h3>Disposition des comptes</h3>
+            <p className="mut petit">
+              {d ? `Dernier comptage le ${dateCourte(d.date)} (${F(d.montant)}), plus les opérations notées depuis.` : "Aucun comptage pour le moment : écrivez l'argent de chaque compte pour démarrer."}
+            </p>
+          </div>
+          <button type="button" className="btn pri mini" onClick={onVerifier}>
+            Vérifier mon argent
+          </button>
+        </header>
+        {a.disposition.comptes.map((c) => (
+          <div key={c.id} className="ligne">
+            <div>
+              <div className="t">{c.nom}</div>
+              <div className="d">{c.compte === null ? "Pas encore compté" : `Compté : ${F(c.compte)}`}</div>
+            </div>
+            <div className="m">{signe(c.montant)}</div>
+          </div>
+        ))}
+        {Math.abs(a.disposition.non_reparti) >= 1 ? (
+          <div className="ligne">
+            <div>
+              <div className="t">Pas encore réparti</div>
+              <div className="d">Ventes, retraits et paiements enregistrés par la plateforme depuis le dernier comptage</div>
+            </div>
+            <div className="m">{signe(a.disposition.non_reparti)}</div>
+          </div>
+        ) : null}
+        <div className="ligne">
+          <div className="t">Argent disponible</div>
+          <div className="m grad" style={{ fontSize: 20 }}>{signe(a.argent_disponible.montant)}</div>
+        </div>
+        <p className="note">L&apos;argent des comptes est écrit à la main : il n&apos;y a aucun lien avec la banque ou le mobile money.</p>
+      </section>
+      <section className="carte">
+        <h3>Vérifications</h3>
+        {!verifs ? <p className="mut">Chargement…</p> : verifs.length === 0 ? <p className="vide" style={{ marginTop: 12 }}>Aucune vérification.</p> : null}
+        {verifs?.map((v) => (
+          <div key={v.id} className="ligne">
+            <div>
+              <div className="t">{dateCourte(v.date)} · {v.par ?? "—"}</div>
+              <div className="d">Compté {F(v.total_compte)} · On devrait avoir {F(v.attendu)}{v.note ? ` · ${v.note}` : ""}</div>
+            </div>
+            <div className="m">
+              {v.ecart === null || Math.abs(v.ecart) < 1 ? <span className="tag v">Juste</span> : v.ecart < 0 ? <span className="tag r">Manque {F(-v.ecart)}</span> : <span className="tag o">{F(v.ecart)} en trop</span>}
+            </div>
+          </div>
+        ))}
+      </section>
+    </>
+  );
+}
+
+function VueHistorique({ token, p, setP }: { token: string | null; p: ReturnType<typeof usePeriodeSaisie>[0]; setP: (p: ReturnType<typeof usePeriodeSaisie>[0]) => void }) {
+  const { data: ops } = useRessource<Operation[]>(token, `${API_COMPTA}/operations${chaineRequete(bornes(p))}`);
+  const { data: traces } = useRessource<Trace[]>(token, `${API_COMPTA}/traces`);
+  return (
+    <div className="grille2">
+      <section className="carte">
+        <header>
+          <h3>Argent entré et sorti</h3>
+          <Link href="/finance/journal" className="btn mini">
+            Journal complet
+          </Link>
+        </header>
+        <BarrePeriode p={p} onChange={setP} />
+        <p className="mut petit">Les saisies à la main. Les ventes et paiements de la plateforme sont dans le journal complet.</p>
+        {!ops ? <p className="mut">Chargement…</p> : ops.length === 0 ? <p className="vide" style={{ marginTop: 12 }}>Rien sur cette période.</p> : null}
+        {ops?.map((o) => (
+          <div key={o.id} className="ligne">
+            <div>
+              <div className="t">{o.libelle}</div>
+              <div className="d">
+                {LIBELLE_NATURE[o.nature]} · {dateCourte(o.date)}
+                {o.compte ? ` · ${o.compte}` : ""}
+                {o.par ? ` · par ${o.par}` : ""}
+              </div>
+            </div>
+            <div className={`m ${o.sens > 0 ? "plus" : o.sens < 0 ? "moins" : ""}`}>
+              {o.sens > 0 ? "+ " : o.sens < 0 ? "− " : ""}
+              {F(o.montant)}
+            </div>
+          </div>
+        ))}
+      </section>
+      <section className="carte">
+        <h3>Trace des changements</h3>
+        <p className="mut petit">Qui, quand, l&apos;ancien et le nouveau montant.</p>
+        {!traces ? <p className="mut">Chargement…</p> : traces.length === 0 ? <p className="vide" style={{ marginTop: 12 }}>Aucun changement.</p> : null}
+        {traces?.map((t) => (
+          <div key={t.id} className="ligne">
+            <div>
+              <div className="t">{t.libelle}</div>
+              <div className="d">
+                <span className="tag">{LIBELLE_ACTION[t.action] ?? t.action}</span> {dateCourte(t.date)} · {new Date(t.date).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · {t.par ?? "—"}
+              </div>
+            </div>
+            <div className="m petit">
+              {t.ancien_montant !== null && t.nouveau_montant !== null ? (
+                <>
+                  <s className="mut">{F(t.ancien_montant)}</s> → {F(t.nouveau_montant)}
+                </>
+              ) : t.nouveau_montant !== null ? (
+                F(t.nouveau_montant)
+              ) : t.ancien_montant !== null ? (
+                <s className="mut">{F(t.ancien_montant)}</s>
+              ) : null}
+            </div>
+          </div>
+        ))}
+      </section>
+    </div>
   );
 }
