@@ -2,369 +2,598 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
-import {
-  dateHeure,
-  dateJ,
-  ETATS,
-  libelleType,
-  LIBELLES_MOUVEMENTS,
-  pct,
-  rafraichirDroitsStock,
-  STATUTS_UNITE,
-  useOptionsStock,
-  type DroitsStock,
-  type MouvementStock,
-  type UniteCourte,
-} from "@/lib/stock";
 import { GardeStock } from "@/components/stock/GardeStock";
-import { FormulaireProduit } from "@/components/stock/FormulaireProduit";
-import { ChampScan } from "@/components/stock/Scanner";
-import { Badge, Bouton, BoutonPrincipal, Carte, Champ, classeChamp, EnTete, Erreur, messageErreur, Modale, Montant, Onglets, Succes, Tableau, Texte } from "@/components/stock/ui";
+import { useRessource } from "@/lib/compta-saisies";
+import { API_STOCK, ETATS_PRODUIT, ETIQUETTES, jourCourt, n, STATUTS_PRODUIT, type Etiquette, type Fiche, type UniteLigne } from "@/lib/stock-gestion";
+import { Bord, Dessin, F, Historique, I, LigneUnite, StkShell, Trait } from "@/components/stock-gestion/stk";
+import { Chargement, Formulaire, Panneau } from "@/components/comptabilite/cpt";
 
-type Fiche = {
-  produit: {
-    id: number; nom: string; photo_url: string | null; categorie_id: number | null; categorie_nom: string | null; marque: string; modele: string;
-    processeur: string | null; memoire_ram: string | null; stockage: string | null; ecran: string | null; etat: string; suivi_serie: boolean;
-    catalogues: string[] | null; garantie_mois: number; seuil_alerte: number; produit_id: number | null;
-  };
-  reference: { type_transaction: string | null; fournisseur: string | null; prix_achat: number | null; prix_vente: number | null; source: "stock" | "catalogue" | null };
-  catalogue_non_identifie: number;
-  catalogue_vente: { id: number; nom: string; quantite_stock: number } | null;
-  par_lieu: { id: number; nom: string; type: string; physique: number; reserve: number; disponible: number; publie: number; publie_oui: boolean; valeur?: number }[];
-  unites: UniteCourte[];
-  mouvements: MouvementStock[];
-  peut_distribuer: boolean;
-  peut_modifier: boolean;
-};
+type Onglet = "stats" | "serie" | "infos" | "hist";
+type Action = "numeros" | "defectueux" | "remettre" | "perte" | "echange" | { modifier: UniteLigne } | null;
 
-export default function FicheProduitStock() {
-  return <GardeStock page="produits">{(d) => <Contenu droits={d} />}</GardeStock>;
+/** Fiche d'un produit : photo, nom, prix, disponibles, puis quatre onglets. */
+export default function FicheProduit() {
+  return <GardeStock page="produits">{(d) => (d.role === "responsable_relais" ? <VersAncienne /> : <Contenu />)}</GardeStock>;
 }
 
-function Contenu({ droits }: { droits: DroitsStock }) {
+/** Le responsable de point relais garde la fiche limitée à son lieu. */
+function VersAncienne() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  useEffect(() => router.replace(`/stock/produits/${id}/gestion`), [id, router]);
+  return null;
+}
+
+function Contenu() {
   const { id } = useParams<{ id: string }>();
   const { token } = useAuth();
-  const router = useRouter();
-  const [fiche, setFiche] = useState<Fiche | null>(null);
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [onglet, setOnglet] = useState<"lieux" | "unites" | "mouvements">("lieux");
-  const [distribuer, setDistribuer] = useState(false);
-  const [modifier, setModifier] = useState(false);
-  const [succes, setSucces] = useState<string | null>(null);
+  const { data, erreur, recharger } = useRessource<Fiche>(token, `${API_STOCK}/produits/${id}`);
+  const [onglet, setOnglet] = useState<Onglet>("stats");
+  const [vue, setVue] = useState(0);
+  const [action, setAction] = useState<Action>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
-  const charger = useCallback(() => {
-    if (!token) return;
-    apiFetch<Fiche>(`/admin/stock/produits/${id}`, { token }).then(setFiche).catch((e) => setErreur(messageErreur(e)));
-  }, [token, id]);
-  useEffect(charger, [charger]);
-
-  if (!fiche) return <><Erreur message={erreur} />{!erreur ? <p className="py-10 text-center text-sm text-brand-muted">Chargement…</p> : null}</>;
-  const p = fiche.produit;
-  const r = fiche.reference;
-  const marge = r.prix_achat !== null && r.prix_vente !== null ? r.prix_vente - r.prix_achat : null;
-  const nonPubliees = fiche.par_lieu.reduce((t, l) => t + l.disponible - l.publie, 0);
+  if (!data) return <StkShell><Chargement erreur={erreur} /></StkShell>;
+  const p = data.produit;
+  const c = data.compteurs;
+  const d = data.droits;
+  const photo = p.photos[Math.min(vue, Math.max(0, p.photos.length - 1))];
+  const cles = [p.categorie, p.marque, ETATS_PRODUIT[p.etat] ?? p.etat, p.processeur, p.memoire_ram && `RAM ${p.memoire_ram}`, p.stockage, p.ecran, p.garantie_mois ? `Garantie ${p.garantie_mois} mois` : null].filter(Boolean) as string[];
+  const fini = (texte: string) => {
+    setAction(null);
+    setMessage(texte);
+    recharger();
+  };
+  const ong = (k: Onglet, l: string) => (
+    <button type="button" aria-pressed={onglet === k} onClick={() => setOnglet(k)}>
+      {l}
+    </button>
+  );
 
   return (
-    <>
-      <EnTete
-        titre={p.nom}
-        retour={<Link href="/stock/produits">← Produits</Link>}
-        action={
-          <>
-            {fiche.peut_modifier ? <Bouton ton="neutre" onClick={() => setModifier(true)}>Modifier</Bouton> : null}
-            {fiche.peut_distribuer ? <BoutonPrincipal onClick={() => setDistribuer(true)} className="px-6 py-2.5 text-base">Distribuer</BoutonPrincipal> : null}
-          </>
-        }
-      />
-      <Succes message={succes} />
-      <Erreur message={erreur} />
+    <StkShell>
+      <div className="haut">
+        <Link href="/stock/notre-stock" className="btn">
+          Retour
+        </Link>
+        <div className="seg" role="group" aria-label="Affichage">
+          {ong("stats", "Statistiques")}
+          {ong("serie", "Stock")}
+          {ong("infos", "Informations")}
+          {ong("hist", "Historique")}
+        </div>
+      </div>
 
-      <Carte>
-        <div className="flex flex-col gap-5 sm:flex-row">
-          {p.photo_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={p.photo_url} alt={p.nom} className="h-40 w-40 shrink-0 rounded-2xl border border-brand-line object-cover" />
-          ) : (
-            <div className="h-40 w-40 shrink-0 rounded-2xl bg-gray-100" />
-          )}
-          <div className="flex flex-1 flex-col gap-3">
-            <div className="flex flex-wrap gap-2">
-              <Badge ton="bleu">{ETATS[p.etat] ?? p.etat}</Badge>
-              {r.type_transaction ? <Badge ton="gris">{libelleType(r.type_transaction)}</Badge> : null}
-              {p.suivi_serie ? <Badge ton="gris">Suivi par n° de série</Badge> : <Badge ton="gris">Suivi en quantité</Badge>}
-              {nonPubliees > 0 ? <Badge ton="orange">{nonPubliees} unité(s) non publiée(s)</Badge> : null}
-              {fiche.catalogue_non_identifie > 0 ? <Badge ton="gris">{fiche.catalogue_non_identifie} au catalogue, sans n° de série saisi</Badge> : null}
+      <section className="hero">
+        <div>
+          <h2>{p.nom}</h2>
+          <Trait />
+          <div className="cles">
+            {cles.map((x) => (
+              <span key={x} className="tag">
+                {x}
+              </span>
+            ))}
+          </div>
+          <div className="duo">
+            <div>
+              <b className="num">{c.prix_vente ? F(c.prix_vente) : "—"}</b>
+              <span>Prix de vente</span>
             </div>
-            {r.source === "catalogue" ? (
-              <p className="rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-800">
-                Fournisseur et prix repris du catalogue : aucune entrée de stock n’a encore été validée pour ce produit. Saisissez une entrée pour identifier les appareils par numéro de série.
-              </p>
+            <div>
+              <b className="num">{n(c.disponibles)}</b>
+              <span>Disponibles{c.reserves ? `, ${n(c.reserves)} réservés` : ""}</span>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {d.peut_distribuer ? (
+              <Link href={`/stock/produits/${p.id}/gestion?action=distribuer`} className="btn pri fl">
+                Distribuer
+                <i>{I.fleche}</i>
+              </Link>
             ) : null}
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
-              <div><dt className="text-xs text-brand-muted">Fournisseur</dt><dd className="font-semibold"><Texte v={r.fournisseur} /></dd></div>
-              {droits.voit_prix_achat ? <div><dt className="text-xs text-brand-muted">Prix d’achat</dt><dd className="font-semibold"><Montant v={r.prix_achat} /></dd></div> : null}
-              <div><dt className="text-xs text-brand-muted">Prix de vente</dt><dd className="font-semibold"><Montant v={r.prix_vente} /></dd></div>
-              {droits.voit_prix_achat ? (
-                <div>
-                  <dt className="text-xs text-brand-muted">Marge d’entrée</dt>
-                  <dd className="font-semibold"><Montant v={marge} /> {marge !== null && r.prix_vente ? <span className="text-xs text-brand-muted">({pct(Math.round((marge / r.prix_vente) * 1000) / 10)})</span> : null}</dd>
-                </div>
-              ) : null}
-              <div><dt className="text-xs text-brand-muted">Catégorie</dt><dd><Texte v={p.categorie_nom} /></dd></div>
-              <div><dt className="text-xs text-brand-muted">Garantie</dt><dd>{p.garantie_mois ? `${p.garantie_mois} mois` : "Sans garantie"}</dd></div>
-              <div><dt className="text-xs text-brand-muted">Seuil d’alerte</dt><dd>{p.seuil_alerte}</dd></div>
-              <div>
-                <dt className="text-xs text-brand-muted">Catalogue de vente</dt>
-                <dd>{fiche.catalogue_vente ? `Publié (stock catalogue : ${fiche.catalogue_vente.quantite_stock})` : "Non publié"}</dd>
-              </div>
-            </dl>
+            {d.peut_entree ? (
+              <Link href="/stock/entrees/nouvelle" className="btn">
+                Ajouter du stock
+              </Link>
+            ) : null}
           </div>
         </div>
-      </Carte>
+        <div className="art">
+          {photo ? (
+            <div style={{ width: "100%" }}>
+              <div className="gp">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photo} alt={p.nom} />
+              </div>
+              {p.photos.length > 1 ? (
+                <div className="min">
+                  {p.photos.map((x, k) => (
+                    <button key={x} type="button" aria-pressed={x === photo} aria-label={`Voir la photo ${k + 1}`} onClick={() => setVue(k)}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={x} alt="" />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <Dessin categorie={p.categorie} />
+          )}
+        </div>
+      </section>
 
-      <Onglets
-        actif={onglet}
-        onChange={setOnglet}
-        onglets={[
-          { id: "lieux", label: "Stock par lieu" },
-          ...(p.suivi_serie ? [{ id: "unites" as const, label: `Unités (${fiche.unites.length})` }] : []),
-          { id: "mouvements", label: "Mouvements" },
-        ]}
-      />
+      {message ? <p className="note b" role="status">{message}</p> : null}
 
-      {onglet === "lieux" ? (
-        <Tableau
-          lignes={fiche.par_lieu}
-          cle={(l) => l.id}
-          vide="Aucun lieu actif."
-          colonnes={[
-            { titre: "Lieu", rendu: (l) => <span className="font-semibold">{l.nom}</span> },
-            { titre: "Physique", classe: "text-right", rendu: (l) => l.physique },
-            { titre: "Réservé", classe: "text-right", rendu: (l) => l.reserve },
-            { titre: "Disponible", carte: "pied" as const, classe: "text-right", rendu: (l) => <Badge ton={l.disponible > 0 ? "vert" : "rouge"}>{l.disponible}</Badge> },
-            { titre: "Publié", rendu: (l) => (l.physique === 0 ? <span className="text-xs text-brand-muted">—</span> : l.disponible > 0 && l.publie < l.disponible ? <Badge ton="orange">Non ({l.disponible - l.publie})</Badge> : <Badge ton="vert">Oui</Badge>) },
-            ...(droits.voit_prix_achat ? [{ titre: "Valeur", carte: "pied" as const, classe: "text-right", rendu: (l: Fiche["par_lieu"][number]) => <Montant v={l.valeur ?? null} /> }] : []),
-          ]}
-        />
+      {onglet === "stats" ? <Statistiques data={data} onAction={setAction} /> : null}
+      {onglet === "serie" ? <Series data={data} onAction={setAction} /> : null}
+      {onglet === "infos" ? <Informations data={data} /> : null}
+      {onglet === "hist" ? <Historique liste={data.historique} avecNom={false} pas={20} /> : null}
+
+      {action ? <Actions data={data} action={action} onFermer={() => setAction(null)} onFini={fini} /> : null}
+    </StkShell>
+  );
+}
+
+// ------------------------------------------------------------ Statistiques
+
+function Statistiques({ data, onAction }: { data: Fiche; onAction: (a: Action) => void }) {
+  const c = data.compteurs;
+  const d = data.droits;
+  const s = STATUTS_PRODUIT[c.statut ?? "ok"];
+  const avecNumero = (e: Etiquette) => data.unites.filter((u) => u.id && u.etiquette === e).length;
+  const marge = c.prix_vente && c.prix_fournisseur ? c.prix_vente - c.prix_fournisseur : null;
+  return (
+    <>
+      <div className="acts">
+        <div>
+          {d.peut_actions ? (
+            <>
+              <button type="button" className="btn" disabled={!avecNumero("stock")} onClick={() => onAction("defectueux")}>
+                Défectueux
+              </button>
+              {c.defectueux ? (
+                <button type="button" className="btn" onClick={() => onAction("remettre")}>
+                  Remettre en stock
+                </button>
+              ) : null}
+              <button type="button" className="btn" disabled={!avecNumero("vendu")} onClick={() => onAction("echange")}>
+                Échange
+              </button>
+              <button type="button" className="btn" disabled={!avecNumero("stock") && !c.defectueux} onClick={() => onAction("perte")}>
+                Perte
+              </button>
+            </>
+          ) : (
+            <Link href="/stock/declarations" className="btn">
+              Déclarer une casse ou une perte
+            </Link>
+          )}
+        </div>
+        <div>
+          {c.chez_fournisseur ? <span className="tag b">Sous-traitance</span> : <span className={`tag ${s.ton}`}>{s.label}</span>}
+          <span className={`tag ${c.publie ? "k" : ""}`}>{c.publie ? "Au catalogue" : "Hors catalogue"}</span>
+        </div>
+      </div>
+      {d.peut_actions && c.depot_sans_numero > 0 && !avecNumero("stock") ? (
+        <p className="note">Pour déclarer un défaut ou une perte, enregistrez d&apos;abord les numéros de série des unités (onglet Stock).</p>
       ) : null}
 
-      {onglet === "unites" ? (
-        <Tableau
-          lignes={fiche.unites}
-          cle={(u) => u.id}
-          onClic={(u) => router.push(`/stock/unites/${u.id}`)}
-          vide="Aucune unité pour ce produit."
-          colonnes={[
-            { titre: "Numéro de série", carte: "titre" as const, rendu: (u) => <span className="font-mono text-xs font-semibold">{u.identifiant}</span> },
-            { titre: "Lieu actuel", rendu: (u) => <Texte v={u.lieu?.nom} /> },
-            { titre: "Statut", carte: "statut" as const, rendu: (u) => <Badge ton={STATUTS_UNITE[u.statut]?.ton ?? "gris"}>{STATUTS_UNITE[u.statut]?.label ?? u.statut}</Badge> },
-            { titre: "Date d’entrée", rendu: (u) => <Texte v={dateJ(u.date_entree)} /> },
-            ...(droits.voit_prix_achat ? [{ titre: "Coûts antérieurs", classe: "text-right", rendu: (u: UniteCourte) => <Montant v={u.couts_anterieurs} /> }] : []),
-          ]}
-        />
-      ) : null}
+      <Bord c={c} voitArgent={d.voit_argent} />
 
-      {onglet === "mouvements" ? (
-        <Tableau
-          lignes={fiche.mouvements}
-          cle={(m) => m.id}
-          vide="Aucun mouvement."
-          colonnes={[
-            { titre: "Date", rendu: (m) => dateHeure(m.date) },
-            { titre: "Type", rendu: (m) => LIBELLES_MOUVEMENTS[m.type] ?? m.type },
-            { titre: "Unité", rendu: (m) => <Texte v={m.unite?.identifiant} /> },
-            { titre: "Quantité", classe: "text-right", rendu: (m) => m.quantite },
-            { titre: "Lieu", rendu: (m) => <Texte v={[m.de?.nom, m.vers?.nom].filter(Boolean).join(" → ") || null} /> },
-            { titre: "Auteur", rendu: (m) => m.fait_par },
-          ]}
-        />
-      ) : null}
+      <div className="deux">
+        <section className="carte">
+          <header>
+            <h3>Catalogue en ligne</h3>
+          </header>
+          {data.catalogue ? (
+            <>
+              <div className="rg">
+                <span>Produits en ligne</span>
+                <b>{n(c.catalogue)}</b>
+              </div>
+              <div className="rg">
+                <span>Prix au catalogue</span>
+                <b>{F(data.catalogue.prix_vente)}</b>
+              </div>
+              <div className="rg">
+                <span>État de l&apos;annonce</span>
+                <b>{data.catalogue.actif ? "Publiée" : "Retirée"}</b>
+              </div>
+              {data.catalogue.catalogues.length ? (
+                <div className="rg">
+                  <span>Catalogues</span>
+                  <b>{data.catalogue.catalogues.join(", ")}</b>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <p className="mut">Pas encore distribué</p>
+          )}
+        </section>
+        <section className="carte">
+          <header>
+            <h3>Points relais</h3>
+          </header>
+          {data.points_relais.length ? (
+            data.points_relais.map((r) => (
+              <div key={r.id} className="rg">
+                <span>{r.nom}</span>
+                <b>
+                  {n(r.chez_eux)} chez eux · {n(r.vendus)} vendus
+                </b>
+              </div>
+            ))
+          ) : (
+            <p className="mut">Pas encore distribué</p>
+          )}
+        </section>
+      </div>
 
-      {distribuer ? (
-        <FenetreDistribuer
-          fiche={fiche}
-          onFermer={() => setDistribuer(false)}
-          onFait={(m) => {
-            setDistribuer(false);
-            setSucces(m);
-            rafraichirDroitsStock(token);
-            charger();
-          }}
-        />
-      ) : null}
-      {modifier ? (
-        <Modale titre="Modifier le produit" onFermer={() => setModifier(false)} large>
-          <p className="mb-4 rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-800">Le prix d’achat n’est jamais modifiable ici : il est porté et verrouillé par chaque entrée validée.</p>
-          <FormulaireProduit
-            initial={{
-              id: p.id, categorie_id: String(p.categorie_id ?? ""), marque: p.marque, modele: p.modele, processeur: p.processeur ?? "",
-              memoire_ram: p.memoire_ram ?? "", stockage: p.stockage ?? "", ecran: p.ecran ?? "", etat: p.etat, suivi_serie: p.suivi_serie,
-              garantie_mois: String(p.garantie_mois), seuil_alerte: String(p.seuil_alerte), produit_id: p.produit_id ? String(p.produit_id) : "", photo_url: p.photo_url,
-            }}
-            onEnregistre={() => {
-              setModifier(false);
-              setSucces("Fiche produit mise à jour.");
-              charger();
-            }}
-            onAnnuler={() => setModifier(false)}
-          />
-        </Modale>
+      {d.voit_argent && c.prix_vente ? (
+        <section className="carte">
+          <header>
+            <h3>Le calcul du bénéfice</h3>
+          </header>
+          <div className="calc">
+            <div>
+              <span>Prix de vente</span>
+              <span>{F(c.prix_vente)}</span>
+            </div>
+            <div>
+              <span>Prix fournisseur (moyenne pondérée du stock au dépôt)</span>
+              <span>{c.prix_fournisseur !== null && c.prix_fournisseur !== undefined ? `− ${F(c.prix_fournisseur)}` : "À compléter"}</span>
+            </div>
+            <div className="tot">
+              <span>Marge avant bonus et commissions</span>
+              <span className={marge !== null && marge < 0 ? "moins" : ""}>{marge !== null ? F(marge) : "—"}</span>
+            </div>
+          </div>
+          <p className="mut petit" style={{ marginTop: 8 }}>
+            Les bonus et la commission sont pris sur la marge d&apos;Ordi&apos;Space ; le client paie le prix affiché. Le bénéfice de chaque vente est calculé à la livraison.
+          </p>
+        </section>
       ) : null}
     </>
   );
 }
 
-const CATALOGUES = [
-  { id: "commerciaux", label: "Application commerciaux" },
-  { id: "livreurs", label: "Application livreurs" },
-  { id: "client", label: "Application client" },
-  { id: "site", label: "Site" },
-];
+// ----------------------------------------------------------- Stock (numéros)
 
-/** Fenêtre « Distribuer » : publier sur les catalogues choisis et/ou transférer vers un point relais. */
-function FenetreDistribuer({ fiche, onFermer, onFait }: { fiche: Fiche; onFermer: () => void; onFait: (message: string) => void }) {
-  const { token } = useAuth();
-  const options = useOptionsStock(token);
-  const p = fiche.produit;
-  const entrepot = fiche.par_lieu.find((l) => l.type === "entrepot") ?? fiche.par_lieu[0];
-  const [publier, setPublier] = useState(true);
-  const [catalogues, setCatalogues] = useState<string[]>(p.catalogues?.length ? p.catalogues : ["commerciaux", "livreurs", "client", "site"]);
-  const [transferer, setTransferer] = useState(false);
-  const [depart, setDepart] = useState(entrepot ? String(entrepot.id) : "");
-  const [arrivee, setArrivee] = useState("");
-  const [transporteur, setTransporteur] = useState("");
-  const [coches, setCoches] = useState<number[]>([]);
-  const [scannes, setScannes] = useState<string[]>([]);
-  const [quantite, setQuantite] = useState("");
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [envoi, setEnvoi] = useState(false);
-
-  const disponibles = fiche.unites.filter((u) => u.statut === "en_stock" && String(u.lieu?.id) === depart);
-  const nonPubliees = fiche.par_lieu.reduce((t, l) => t + l.disponible - l.publie, 0);
-  const tousScannes = coches.every((id) => {
-    const u = disponibles.find((x) => x.id === id);
-    return u && scannes.some((c) => [u.numero_serie_fabricant, u.numero_revendeur].filter(Boolean).map((x) => x!.toUpperCase()).includes(c.toUpperCase().replace(/\s+/g, "")));
-  });
-  const transfertPret = !transferer || (arrivee && arrivee !== depart && transporteur.trim() && (p.suivi_serie ? coches.length > 0 && tousScannes : Number(quantite) > 0));
-  const publierPret = !publier || catalogues.length > 0;
-  const pret = (publier || transferer) && transfertPret && publierPret;
-
-  function scanner(code: string) {
-    const c = code.trim().toUpperCase().replace(/\s+/g, "");
-    const u = disponibles.find((x) => [x.numero_serie_fabricant, x.numero_revendeur].filter(Boolean).map((v) => v!.toUpperCase()).includes(c));
-    if (!u) {
-      setErreur(`Le numéro ${code} ne correspond à aucune unité disponible dans le lieu de départ.`);
-      return;
-    }
-    setErreur(null);
-    setScannes((s) => (s.includes(c) ? s : [...s, c]));
-    setCoches((s) => (s.includes(u.id) ? s : [...s, u.id]));
-  }
-
-  async function confirmer() {
-    if (!token || !pret) return;
-    setEnvoi(true);
-    setErreur(null);
-    try {
-      const r = await apiFetch<{ publiees: number; transfert: { id: number; numero: string } | null }>(`/admin/stock/produits/${p.id}/distribuer`, {
-        method: "POST",
-        token,
-        body: {
-          publier, catalogues, transferer,
-          lieu_depart_id: transferer ? Number(depart) : null, lieu_arrivee_id: transferer ? Number(arrivee) : null,
-          unites: coches, codes: scannes, quantite: Number(quantite) || 0, transporte_par: transporteur,
-        },
-      });
-      onFait([publier ? `${r.publiees} unité(s) publiée(s).` : "", r.transfert ? `Transfert ${r.transfert.numero} parti : à réceptionner au point relais.` : ""].filter(Boolean).join(" "));
-    } catch (e) {
-      setErreur(messageErreur(e));
-    } finally {
-      setEnvoi(false);
-    }
-  }
+function Series({ data, onAction }: { data: Fiche; onAction: (a: Action) => void }) {
+  const [filtre, setFiltre] = useState<Etiquette | "">("");
+  const [q, setQ] = useState("");
+  const [tout, setTout] = useState(false);
+  const nb = (e?: Etiquette) => data.unites.filter((u) => !e || u.etiquette === e).reduce((t, u) => t + (u.nombre ?? 1), 0);
+  const liste = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return data.unites.filter((u) => (!filtre || u.etiquette === filtre) && (!t || [u.numero, u.client, u.telephone].join(" ").toLowerCase().includes(t)));
+  }, [data, filtre, q]);
+  const etiquettes = (Object.keys(ETIQUETTES) as Etiquette[]).filter((e) => e === "stock" || e === "vendu" || nb(e) > 0);
+  const sans = data.compteurs.depot_sans_numero;
 
   return (
-    <Modale titre="Distribuer" onFermer={onFermer} large>
-      <div className="flex flex-col gap-5">
-        <label className="flex items-start gap-3 rounded-2xl border border-brand-line p-4">
-          <input type="checkbox" checked={publier} onChange={(e) => setPublier(e.target.checked)} className="mt-1 h-4 w-4" />
-          <span className="flex-1">
-            <span className="block font-bold text-brand-ink">1. Publier</span>
-            <span className="block text-xs text-brand-muted">
-              {nonPubliees} unité(s) en stock non publiée(s). {fiche.catalogue_vente ? "Le produit existe déjà au catalogue : seul son stock disponible augmente." : "Le produit sera créé dans le catalogue de vente."}
-            </span>
-            {publier ? (
-              <span className="mt-3 grid grid-cols-2 gap-2">
-                {CATALOGUES.map((c) => (
-                  <label key={c.id} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={catalogues.includes(c.id)} onChange={(e) => setCatalogues((s) => (e.target.checked ? [...s, c.id] : s.filter((x) => x !== c.id)))} />
-                    {c.label}
-                  </label>
-                ))}
-              </span>
-            ) : null}
-          </span>
-        </label>
-
-        <label className="flex items-start gap-3 rounded-2xl border border-brand-line p-4">
-          <input type="checkbox" checked={transferer} onChange={(e) => setTransferer(e.target.checked)} className="mt-1 h-4 w-4" />
-          <span className="block flex-1 font-bold text-brand-ink">2. Transférer vers un point relais</span>
-        </label>
-        {transferer ? (
-          <div className="-mt-3 flex flex-col gap-4 rounded-2xl border border-t-0 border-brand-line p-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Champ label="Depuis" requis>
-                <select className={classeChamp} value={depart} onChange={(e) => (setDepart(e.target.value), setCoches([]), setScannes([]))}>
-                  {fiche.par_lieu.map((l) => <option key={l.id} value={l.id}>{l.nom} ({l.disponible})</option>)}
-                </select>
-              </Champ>
-              <Champ label="Point relais destinataire" requis>
-                <select className={classeChamp} value={arrivee} onChange={(e) => setArrivee(e.target.value)}>
-                  <option value="">Choisir…</option>
-                  {options?.lieux.filter((l) => l.statut === "actif" && String(l.id) !== depart).map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
-                </select>
-              </Champ>
-              <Champ label="Transporté par" requis>
-                <input className={classeChamp} value={transporteur} onChange={(e) => setTransporteur(e.target.value)} placeholder="Nom du livreur ou de l’agent" />
-              </Champ>
-            </div>
-            {p.suivi_serie ? (
-              <>
-                <ChampScan onCode={scanner} continu />
-                <ul className="max-h-60 divide-y divide-brand-line overflow-y-auto rounded-xl border border-brand-line">
-                  {disponibles.length === 0 ? <li className="px-3 py-4 text-center text-sm text-brand-muted">Aucune unité disponible dans ce lieu.</li> : null}
-                  {disponibles.map((u) => {
-                    const scanne = scannes.some((c) => [u.numero_serie_fabricant, u.numero_revendeur].filter(Boolean).map((x) => x!.toUpperCase()).includes(c));
-                    return (
-                      <li key={u.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                        <input type="checkbox" checked={coches.includes(u.id)} onChange={(e) => setCoches((s) => (e.target.checked ? [...s, u.id] : s.filter((x) => x !== u.id)))} />
-                        <span className="flex-1 font-mono text-xs">{u.identifiant}</span>
-                        {coches.includes(u.id) ? scanne ? <Badge ton="vert">Scannée</Badge> : <Badge ton="orange">À scanner</Badge> : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-                {coches.length > 0 && !tousScannes ? <p className="text-xs text-amber-700">Scannez chaque unité cochée avant de transférer.</p> : null}
-              </>
-            ) : (
-              <Champ label="Quantité" requis aide={`${disponibles.length} disponible(s) dans ce lieu.`}>
-                <input type="number" min={1} max={disponibles.length} className={classeChamp} value={quantite} onChange={(e) => setQuantite(e.target.value)} />
-              </Champ>
-            )}
-          </div>
+    <section className="carte">
+      <header>
+        <h2>Stock</h2>
+        {data.droits.peut_numeros ? (
+          <button type="button" className="btn pri" disabled={!sans} onClick={() => onAction("numeros")}>
+            Ajouter des numéros
+          </button>
         ) : null}
-
-        <Erreur message={erreur} />
-        <div className="flex justify-end gap-2">
-          <Bouton ton="neutre" onClick={onFermer}>Annuler</Bouton>
-          <Bouton onClick={confirmer} disabled={!pret || envoi}>
-            {envoi ? "Patientez…" : publier && transferer ? "Publier et transférer" : transferer ? "Transférer" : "Publier"}
-          </Bouton>
-        </div>
+      </header>
+      {sans ? <p className="mut">{n(sans)} au dépôt sans numéro de série</p> : null}
+      <div className="puces" role="group" aria-label="Filtrer les unités">
+        <button type="button" aria-pressed={filtre === ""} onClick={() => setFiltre("")}>
+          Tous {n(nb())}
+        </button>
+        {etiquettes.map((e) => (
+          <button key={e} type="button" aria-pressed={filtre === e} onClick={() => setFiltre(e)}>
+            {e === "vendu" ? "Vendus" : ETIQUETTES[e].label} {n(nb(e))}
+          </button>
+        ))}
       </div>
-    </Modale>
+      <input className="champ" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Numéro de série, client ou téléphone" aria-label="Rechercher une unité" />
+      <div style={{ marginTop: 6 }}>
+        {liste.length ? (
+          (tout ? liste : liste.slice(0, 30)).map((u, i) => (
+            <LigneUnite
+              key={u.id ?? `v${i}`}
+              u={u}
+              photo={data.produit.photos[0]}
+              categorie={data.produit.categorie}
+              action={
+                u.id && u.numero && data.droits.peut_numeros ? (
+                  <button type="button" className="btn mini" onClick={() => onAction({ modifier: u })}>
+                    Modifier
+                  </button>
+                ) : null
+              }
+            />
+          ))
+        ) : (
+          <p className="mut" style={{ paddingTop: 14 }}>
+            Aucun numéro enregistré
+          </p>
+        )}
+        {liste.length > 30 ? (
+          <button type="button" className="btn mini" style={{ marginTop: 10 }} onClick={() => setTout(!tout)}>
+            {tout ? "Réduire" : `Tout afficher (${n(liste.length)})`}
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------- Informations
+
+function Ligne({ l, v }: { l: string; v: ReactNode }) {
+  return (
+    <div className="rg">
+      <span>{l}</span>
+      <b className={v ? "" : "mut"}>{v || "Non renseigné"}</b>
+    </div>
+  );
+}
+
+function Informations({ data }: { data: Fiche }) {
+  const p = data.produit;
+  const c = data.compteurs;
+  const voit = data.droits.voit_argent;
+  return (
+    <>
+      <section className="carte">
+        <header>
+          <h3>Photos</h3>
+        </header>
+        {p.photos.length ? (
+          <div className="gal">
+            {p.photos.map((x, k) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={x} src={x} alt={`Photo ${k + 1} de ${p.nom}`} />
+            ))}
+          </div>
+        ) : (
+          <p className="mut">Aucune photo</p>
+        )}
+      </section>
+      <div className="haut" style={{ marginTop: 22 }}>
+        <h2>Informations</h2>
+        {data.droits.peut_modifier ? (
+          <Link href={`/stock/produits/${p.id}/gestion?action=modifier`} className="btn pri">
+            Modifier
+          </Link>
+        ) : null}
+      </div>
+      <div className="infos">
+        <section className="carte">
+          <header>
+            <h3>Identité</h3>
+          </header>
+          <Ligne l="Nom" v={p.nom} />
+          <Ligne l="Catégorie" v={p.categorie} />
+          <Ligne l="Marque" v={p.marque} />
+          <Ligne l="Modèle" v={p.modele} />
+          <Ligne l="État" v={ETATS_PRODUIT[p.etat] ?? p.etat} />
+          <Ligne l="Fournisseur" v={p.fournisseur ?? (c.type_transaction === "achat_vente" ? "Ordi'Space (acheté)" : null)} />
+        </section>
+        <section className="carte">
+          <header>
+            <h3>Caractéristiques</h3>
+          </header>
+          <Ligne l="Processeur" v={p.processeur} />
+          <Ligne l="Mémoire RAM" v={p.memoire_ram} />
+          <Ligne l="Stockage" v={p.stockage} />
+          <Ligne l="Taille d'écran" v={p.ecran} />
+        </section>
+        <section className="carte">
+          <header>
+            <h3>Prix</h3>
+          </header>
+          <Ligne l="Prix fournisseur" v={voit ? (c.prix_fournisseur ? F(c.prix_fournisseur) : null) : "Réservé"} />
+          <Ligne l="Prix de vente" v={c.prix_vente ? F(c.prix_vente) : null} />
+          <Ligne l="Marge" v={voit ? (c.prix_vente && c.prix_fournisseur ? F(c.prix_vente - c.prix_fournisseur) : null) : "Réservé"} />
+        </section>
+        <section className="carte">
+          <header>
+            <h3>Garantie et suivi</h3>
+          </header>
+          <Ligne l="Garantie" v={p.garantie_mois ? `${p.garantie_mois} mois` : data.catalogue?.garantie_mois ? `${data.catalogue.garantie_mois} mois` : "Aucune"} />
+          <Ligne l="Suivi par numéro de série" v={p.suivi_serie ? "Oui" : "Non"} />
+          <Ligne l="Alerte stock bas" v={`${n(p.seuil_alerte)} restants`} />
+          <Ligne l="Date d'ajout" v={jourCourt(p.cree_le)} />
+        </section>
+      </div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ actions
+
+function Actions({ data, action, onFermer, onFini }: { data: Fiche; action: NonNullable<Action>; onFermer: () => void; onFini: (t: string) => void }) {
+  const { token } = useAuth();
+  const base = `${API_STOCK}/produits/${data.produit.id}`;
+  const poster = (chemin: string, body: unknown, method: "POST" | "PUT" = "POST") => apiFetch(chemin, { token: token ?? undefined, method, body });
+
+  if (typeof action === "object") {
+    return <ModifierNumero u={action.modifier} onFermer={onFermer} onEnvoyer={async (numero) => { await poster(`${API_STOCK}/unites/${action.modifier.id}/numero`, { numero }, "PUT"); onFini("Numéro modifié"); }} />;
+  }
+  if (action === "numeros") {
+    return (
+      <Panneau titre="Ajouter des numéros" aide={`${data.produit.nom}, ${n(data.compteurs.depot_sans_numero)} au dépôt sans numéro`} onFermer={onFermer}>
+        <FormNumeros
+          prixConnu={data.compteurs.prix_fournisseur !== null || !data.droits.voit_argent}
+          onAnnuler={onFermer}
+          onEnvoyer={async (numeros, prix) => {
+            const r = await poster(`${base}/numeros`, { numeros, prix_fournisseur: prix }) as { enregistres: number };
+            onFini(r.enregistres > 1 ? `${r.enregistres} numéros enregistrés` : "Numéro enregistré");
+          }}
+        />
+      </Panneau>
+    );
+  }
+  if (action === "echange") {
+    return (
+      <Panneau titre="Échange client" aide="L'appareil rendu devient défectueux ; le client en reçoit un autre." onFermer={onFermer}>
+        <FormEchange
+          data={data}
+          onAnnuler={onFermer}
+          onEnvoyer={async (v) => {
+            await apiFetch(`${API_STOCK}/echange`, { token: token ?? undefined, method: "POST", body: v });
+            onFini("Échange enregistré");
+          }}
+        />
+      </Panneau>
+    );
+  }
+  const titres = { defectueux: "Déclarer défectueux", remettre: "Remettre en stock", perte: "Déclarer une perte" } as const;
+  return (
+    <Panneau titre={titres[action]} aide={data.produit.nom} onFermer={onFermer}>
+      <FormUnites
+        data={data}
+        action={action}
+        onAnnuler={onFermer}
+        onEnvoyer={async (v) => {
+          await poster(`${base}/${action}`, v);
+          onFini({ defectueux: "Unité(s) déclarée(s) défectueuse(s)", remettre: "Unité(s) remise(s) en stock", perte: "Perte enregistrée" }[action]);
+        }}
+      />
+    </Panneau>
+  );
+}
+
+function FormNumeros({ prixConnu, onEnvoyer, onAnnuler }: { prixConnu: boolean; onEnvoyer: (numeros: string[], prix: number | null) => Promise<void>; onAnnuler: () => void }) {
+  const [texte, setTexte] = useState("");
+  const [prix, setPrix] = useState("");
+  const numeros = [...new Set(texte.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean))];
+  return (
+    <Formulaire libelleOk={numeros.length > 1 ? `Enregistrer ${numeros.length} numéros` : "Enregistrer"} onAnnuler={onAnnuler} onEnvoyer={() => onEnvoyer(numeros, prix ? Number(prix) : null)}>
+      <label>
+        Numéros de série (un par ligne ; une douchette ou un scanner saisit directement ici)
+        <textarea rows={6} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Un numéro par ligne" required autoFocus />
+      </label>
+      {!prixConnu ? (
+        <label>
+          Prix fournisseur (FCFA)
+          <input type="number" inputMode="numeric" min="1" step="1" value={prix} onChange={(e) => setPrix(e.target.value)} required />
+        </label>
+      ) : null}
+      <p className="mut">Un numéro est unique dans tout le stock. Les unités du catalogue déjà en ligne gardent leur place : elles ne sont pas comptées deux fois.</p>
+    </Formulaire>
+  );
+}
+
+function ModifierNumero({ u, onEnvoyer, onFermer }: { u: UniteLigne; onEnvoyer: (n: string) => Promise<void>; onFermer: () => void }) {
+  const [v, setV] = useState(u.numero ?? "");
+  return (
+    <Panneau titre={u.numero ?? "Numéro de série"} aide="Change le numéro de cette unité, pas les quantités du stock." onFermer={onFermer}>
+      <Formulaire onAnnuler={onFermer} onEnvoyer={() => onEnvoyer(v)}>
+        <label>
+          Numéro de série
+          <input value={v} onChange={(e) => setV(e.target.value)} required autoFocus />
+        </label>
+      </Formulaire>
+    </Panneau>
+  );
+}
+
+function FormUnites({ data, action, onEnvoyer, onAnnuler }: { data: Fiche; action: "defectueux" | "remettre" | "perte"; onEnvoyer: (v: object) => Promise<void>; onAnnuler: () => void }) {
+  const [source, setSource] = useState<"depot" | "defectueux">(action === "remettre" ? "defectueux" : "depot");
+  const etiquette: Etiquette = action === "remettre" || source === "defectueux" ? "defectueux" : "stock";
+  const candidates = data.unites.filter((u) => u.id && u.etiquette === etiquette);
+  const [choix, setChoix] = useState<number[]>([]);
+  const [quantite, setQuantite] = useState("1");
+  const [motif, setMotif] = useState("");
+  return (
+    <Formulaire
+      libelleOk="Valider"
+      onAnnuler={onAnnuler}
+      onEnvoyer={() => onEnvoyer({ unites: choix, quantite: choix.length ? undefined : Number(quantite), motif: motif || undefined, source })}
+    >
+      {action === "perte" && data.compteurs.defectueux ? (
+        <label>
+          Unités perdues
+          <select value={source} onChange={(e) => { setSource(e.target.value as "depot" | "defectueux"); setChoix([]); }}>
+            <option value="depot">Au dépôt</option>
+            <option value="defectueux">Défectueuses ({n(data.compteurs.defectueux)})</option>
+          </select>
+        </label>
+      ) : null}
+      {candidates.length ? (
+        <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 6, maxHeight: 220, overflow: "auto" }}>
+          <legend className="mut" style={{ marginBottom: 6 }}>Cochez les unités, ou indiquez seulement une quantité (les plus anciennes d&apos;abord)</legend>
+          {candidates.map((u) => (
+            <label key={u.id} className="case">
+              <input type="checkbox" checked={choix.includes(u.id!)} onChange={(e) => setChoix(e.target.checked ? [...choix, u.id!] : choix.filter((x) => x !== u.id))} />
+              {u.numero ?? `Unité sans numéro (${jourCourt(u.enregistre_le) ?? "—"})`}
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <p className="err">Aucune unité enregistrée ne correspond. Ajoutez d&apos;abord les numéros de série.</p>
+      )}
+      {!choix.length ? (
+        <label>
+          Quantité
+          <input type="number" min="1" max={candidates.length || 1} step="1" value={quantite} onChange={(e) => setQuantite(e.target.value)} required />
+        </label>
+      ) : null}
+      {action !== "remettre" ? (
+        <label>
+          Raison
+          <input value={motif} onChange={(e) => setMotif(e.target.value)} required minLength={3} placeholder={action === "perte" ? "Ex. volé, tombé, irréparable" : "Ex. écran cassé, ne démarre pas"} />
+        </label>
+      ) : null}
+      {action === "perte" && data.droits.voit_argent && data.compteurs.prix_fournisseur ? (
+        <p className="mut">L&apos;argent est perdu au prix fournisseur : environ {F(data.compteurs.prix_fournisseur * (choix.length || Number(quantite) || 1))}. La perte apparaît aussi dans la comptabilité.</p>
+      ) : null}
+      {action === "defectueux" ? <p className="mut">L&apos;unité quitte le stock vendable et le catalogue ; elle y revient avec « Remettre en stock » si elle est réparée.</p> : null}
+    </Formulaire>
+  );
+}
+
+function FormEchange({ data, onEnvoyer, onAnnuler }: { data: Fiche; onEnvoyer: (v: { rendue: string; donnee: string; motif: string }) => Promise<void>; onAnnuler: () => void }) {
+  const vendues = data.unites.filter((u) => u.id && u.etiquette === "vendu");
+  const dispo = data.unites.filter((u) => u.id && u.etiquette === "stock");
+  const [rendue, setRendue] = useState(vendues[0]?.id ? String(vendues[0].id) : "");
+  const [donnee, setDonnee] = useState(dispo[0]?.id ? String(dispo[0].id) : "");
+  const [autre, setAutre] = useState("");
+  const [motif, setMotif] = useState("");
+  return (
+    <Formulaire libelleOk="Valider l'échange" onAnnuler={onAnnuler} onEnvoyer={() => onEnvoyer({ rendue, donnee: autre.trim() || donnee, motif })}>
+      <label>
+        Appareil rendu par le client
+        <select value={rendue} onChange={(e) => setRendue(e.target.value)} required>
+          {vendues.map((u) => (
+            <option key={u.id} value={u.id!}>
+              {u.numero ?? `Unité ${u.id}`} — {u.client ?? (u.commande_id ? `commande #${u.commande_id}` : "client")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Appareil donné en échange
+        <select value={donnee} onChange={(e) => setDonnee(e.target.value)} disabled={!!autre.trim()}>
+          {dispo.map((u) => (
+            <option key={u.id} value={u.id!}>
+              {u.numero ?? `Unité ${u.id}`}
+            </option>
+          ))}
+          {!dispo.length ? <option value="">Aucune unité de ce produit au dépôt</option> : null}
+        </select>
+      </label>
+      <label>
+        Ou numéro de série d&apos;un autre produit
+        <input value={autre} onChange={(e) => setAutre(e.target.value)} placeholder="Scanner ou saisir le numéro" />
+      </label>
+      <label>
+        Problème constaté
+        <input value={motif} onChange={(e) => setMotif(e.target.value)} required minLength={3} />
+      </label>
+    </Formulaire>
   );
 }

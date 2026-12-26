@@ -121,6 +121,8 @@ function groupeContientPageActive(groupe: GroupeSecondaire, pathname: string) {
 // Module Stock : chaque lien n'apparaît que pour les rôles qui y ont droit ; compteur rouge des éléments en attente.
 const PAGES_STOCK: Record<string, PageStock> = {
   "/stock": "tableau_de_bord",
+  "/stock/notre-stock": "tableau_de_bord",
+  "/stock/tableau-de-bord": "tableau_de_bord",
   "/stock/produits": "produits",
   "/stock/entrees": "entrees",
   "/stock/transferts": "transferts",

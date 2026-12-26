@@ -117,11 +117,12 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
   "/stock": {
     titre: "Stock",
     rechercheLabel: "Recherche stock",
-    racine: { label: "Tableau de bord", href: "/stock" },
+    racine: { label: "Accueil", href: "/stock" },
     groupes: [
       {
         label: "Mouvements",
         elements: [
+          { label: "Notre stock", href: "/stock/notre-stock" },
           { label: "Produits", href: "/stock/produits" },
           { label: "Entrées", href: "/stock/entrees" },
           { label: "Transferts", href: "/stock/transferts" },
@@ -133,6 +134,7 @@ export const SECTIONS_SECONDAIRES: Record<string, SectionSecondaire> = {
       {
         label: "Pilotage",
         elements: [
+          { label: "Tableau de bord détaillé", href: "/stock/tableau-de-bord" },
           { label: "Marge par produit", href: "/stock/marges" },
           { label: "Statistiques", href: "/stock/statistiques" },
           { label: "Journal", href: "/stock/journal" },

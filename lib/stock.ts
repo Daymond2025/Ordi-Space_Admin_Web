@@ -110,6 +110,9 @@ export const LIBELLES_MOUVEMENTS: Record<string, string> = {
   correction_plus: "Correction +",
   correction_moins: "Correction −",
   sav: "Envoi au SAV",
+  identification: "Numéro de série enregistré",
+  echange: "Échange client",
+  reparation: "Remis en stock (réparé)",
 };
 
 export const TYPES_DECLARATION: Record<string, string> = {
