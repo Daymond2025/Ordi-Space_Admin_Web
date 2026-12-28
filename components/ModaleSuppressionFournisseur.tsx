@@ -10,6 +10,8 @@ type ApercuSuppression = {
   produits_retires: number;
   commandes_gardees: number;
   blocages: string[];
+  blocages_compte_test: string[];
+  argent_annule: number;
 };
 
 /**
@@ -17,6 +19,8 @@ type ApercuSuppression = {
  * (SuppressionFournisseur côté backend). Garde-fou : l'admin retape le nom de
  * l'entreprise. Tant qu'il reste quelque chose à régler (commande en cours,
  * argent dû, appareils en dépôt), le backend refuse et la liste est affichée.
+ * Case « Compte de test » : tout est effacé (commandes contenant ses produits,
+ * argent dû, stock), sans aucune trace — réservé aux comptes fictifs.
  */
 export function ModaleSuppressionFournisseur({
   fournisseurId,
@@ -33,6 +37,8 @@ export function ModaleSuppressionFournisseur({
 }) {
   const [apercu, setApercu] = useState<ApercuSuppression | null>(null);
   const [erreurApercu, setErreurApercu] = useState<string | null>(null);
+  const [compteTest, setCompteTest] = useState(false);
+  const blocages = apercu ? (compteTest ? apercu.blocages_compte_test : apercu.blocages) : [];
 
   useEffect(() => {
     apiFetch<ApercuSuppression>(`/fournisseurs/${fournisseurId}/suppression`, { token })
@@ -44,11 +50,11 @@ export function ModaleSuppressionFournisseur({
     if (saisie.trim().toLowerCase() !== nomEntreprise.trim().toLowerCase()) {
       return `Saisissez exactement « ${nomEntreprise} » pour confirmer.`;
     }
-    if (apercu && apercu.blocages.length > 0) {
+    if (blocages.length > 0) {
       return "Réglez d’abord les points ci-dessus.";
     }
     try {
-      await apiFetch(`/fournisseurs/${fournisseurId}`, { method: "DELETE", token, body: { confirmation: saisie.trim() } });
+      await apiFetch(`/fournisseurs/${fournisseurId}`, { method: "DELETE", token, body: { confirmation: saisie.trim(), compte_test: compteTest } });
       onSupprime();
     } catch (e) {
       if (e instanceof ApiRequestError) return e.fields?.fournisseur?.join(" ") ?? e.fields?.confirmation?.[0] ?? e.message;
@@ -70,18 +76,39 @@ export function ModaleSuppressionFournisseur({
                 discussions, ses négociations, notifications et messages. Il disparaît des listes, fiches et statistiques (chiffre d’affaires
                 compris).
               </p>
-              {apercu.produits_retires > 0 || apercu.commandes_gardees > 0 ? (
+              <label
+                className={`flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-xs transition ${
+                  compteTest ? "border-rose-300 bg-rose-50 text-rose-800" : "border-slate-200 bg-white text-brand-ink"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5 accent-rose-600"
+                  checked={compteTest}
+                  onChange={(e) => setCompteTest(e.target.checked)}
+                />
+                <span>
+                  <span className="font-semibold">Compte de test : tout effacer</span>
+                  <span className="block text-[11px] opacity-80">
+                    À cocher uniquement pour un faux fournisseur. Efface aussi {apercu.commandes_gardees} commande(s) contenant ses produits
+                    (livraisons, commissions, garanties), son portefeuille
+                    {apercu.argent_annule > 0 ? ` (${apercu.argent_annule.toLocaleString("fr-FR")} F annulés)` : ""}, ses paiements, ventes
+                    externes et son stock. Aucune trace ne reste ; la comptabilité est recalculée sans lui.
+                  </span>
+                </span>
+              </label>
+              {!compteTest && (apercu.produits_retires > 0 || apercu.commandes_gardees > 0) ? (
                 <p className="text-xs text-brand-muted">
                   Gardés pour l’historique, sans lien vers lui : {apercu.commandes_gardees} commande(s) de clients et {apercu.produits_retires}{" "}
                   produit(s) déjà vendu(s) (retirés de la plateforme), ainsi que l’argent déjà versé ou encaissé, pour que la comptabilité
                   passée reste juste.
                 </p>
               ) : null}
-              {apercu.blocages.length > 0 ? (
+              {blocages.length > 0 ? (
                 <div className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
                   <p className="font-semibold">Impossible pour l’instant :</p>
                   <ul className="mt-1 list-disc pl-4">
-                    {apercu.blocages.map((b) => (
+                    {blocages.map((b) => (
                       <li key={b}>{b}</li>
                     ))}
                   </ul>
