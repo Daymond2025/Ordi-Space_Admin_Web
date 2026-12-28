@@ -17,6 +17,10 @@ import {
   StockIcon,
 } from "@/components/icons";
 
+/** Groupes de la barre latérale, dans l'ordre d'affichage (le tableau de bord reste seul en tête). */
+export const GROUPES_NAV = ["Ventes", "Réseau", "Services", "Gestion"] as const;
+export type GroupeNav = (typeof GROUPES_NAV)[number];
+
 export type NavItem = {
   href: string;
   label: string;
@@ -24,23 +28,31 @@ export type NavItem = {
   // Absent = toujours visible (le Dashboard général) ; sinon doit figurer
   // dans les espaces_autorises d'un admin restreint pour apparaître.
   espace?: EspaceAdmin;
+  /** Absent = en tête, hors groupe. */
+  groupe?: GroupeNav;
+  /** Une ligne pour l'accès rapide du tableau de bord et la recherche de module. */
+  description: string;
+  /** Dégradé de l'icône (accès rapide, module actif). */
+  couleur: string;
 };
 
+// Ajouter un module = une ligne ici : il apparaît dans la barre latérale (dans son
+// groupe), dans la recherche de module et dans l'accès rapide du tableau de bord.
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Tableau de bord", icon: DashboardIcon },
-  { href: "/operations", label: "Opérations", icon: OperationsIcon, espace: "operations" },
-  { href: "/commandes", label: "Commandes", icon: BagIcon, espace: "commandes" },
-  { href: "/clients", label: "Clients", icon: ClientsIcon, espace: "clients" },
-  { href: "/commerciaux", label: "Commerciaux", icon: CommerciauxIcon, espace: "commerciaux" },
-  { href: "/fournisseurs", label: "Fournisseurs", icon: FournisseursIcon, espace: "fournisseurs" },
-  { href: "/livreurs", label: "Livreurs", icon: LivreursIcon, espace: "livreurs" },
-  { href: "/revendeurs", label: "Revendeurs", icon: RevendeursIcon, espace: "revendeurs" },
-  { href: "/recruteurs", label: "Recruteurs", icon: RecruteursIcon, espace: "recruteurs" },
-  { href: "/maintenance", label: "Maintenance", icon: MaintenanceServiceIcon, espace: "maintenance" },
-  { href: "/coordinateurs", label: "Coordinateurs", icon: CoordinateursIcon, espace: "coordinateurs" },
-  { href: "/stock", label: "Stock", icon: StockIcon, espace: "stock" },
-  { href: "/finance", label: "Comptabilité", icon: FinanceIcon, espace: "finance" },
-  { href: "/reports", label: "Rapports", icon: ReportsIcon, espace: "reports" },
+  { href: "/", label: "Tableau de bord", icon: DashboardIcon, description: "Vue d’ensemble de la plateforme", couleur: "from-blue-500 to-[color:var(--brand-blue-end)]" },
+  { href: "/commandes", label: "Commandes", icon: BagIcon, espace: "commandes", groupe: "Ventes", description: "À confirmer, en cours, livrées", couleur: "from-emerald-400 to-emerald-600" },
+  { href: "/clients", label: "Clients", icon: ClientsIcon, espace: "clients", groupe: "Ventes", description: "Comptes, fidélité, réclamations", couleur: "from-sky-400 to-sky-600" },
+  { href: "/commerciaux", label: "Commerciaux", icon: CommerciauxIcon, espace: "commerciaux", groupe: "Ventes", description: "Équipe, performances, retraits", couleur: "from-pink-400 to-pink-600" },
+  { href: "/operations", label: "Opérations", icon: OperationsIcon, espace: "operations", groupe: "Ventes", description: "Produits, catégories, validations", couleur: "from-blue-500 to-indigo-600" },
+  { href: "/fournisseurs", label: "Fournisseurs", icon: FournisseursIcon, espace: "fournisseurs", groupe: "Réseau", description: "Partenaires, portefeuilles, paiements", couleur: "from-violet-400 to-violet-600" },
+  { href: "/livreurs", label: "Livreurs", icon: LivreursIcon, espace: "livreurs", groupe: "Réseau", description: "Missions, boutique, retraits", couleur: "from-orange-400 to-orange-600" },
+  { href: "/revendeurs", label: "Revendeurs", icon: RevendeursIcon, espace: "revendeurs", groupe: "Réseau", description: "Comptes et retraits revendeurs", couleur: "from-fuchsia-400 to-fuchsia-600" },
+  { href: "/recruteurs", label: "Recruteurs", icon: RecruteursIcon, espace: "recruteurs", groupe: "Réseau", description: "Terrain, commerces, affiches QR", couleur: "from-lime-500 to-green-600" },
+  { href: "/coordinateurs", label: "Coordinateurs", icon: CoordinateursIcon, espace: "coordinateurs", groupe: "Réseau", description: "Équipe de coordination", couleur: "from-teal-400 to-teal-600" },
+  { href: "/maintenance", label: "Maintenance", icon: MaintenanceServiceIcon, espace: "maintenance", groupe: "Services", description: "Pannes, techniciens, SAV", couleur: "from-rose-400 to-rose-600" },
+  { href: "/stock", label: "Stock", icon: StockIcon, espace: "stock", groupe: "Gestion", description: "Entrées, transferts, inventaires", couleur: "from-cyan-500 to-blue-600" },
+  { href: "/finance", label: "Comptabilité", icon: FinanceIcon, espace: "finance", groupe: "Gestion", description: "Bénéfice, trésorerie, dépenses", couleur: "from-amber-400 to-orange-500" },
+  { href: "/reports", label: "Rapports", icon: ReportsIcon, espace: "reports", groupe: "Gestion", description: "Exports et rapports d’activité", couleur: "from-slate-500 to-slate-700" },
 ];
 
 export type SousElementSecondaire = {

@@ -28,7 +28,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       {menuOuvert ? (
         <div className="fixed inset-0 z-50 flex md:hidden print:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="flex h-full max-w-[92vw] overflow-x-auto bg-white shadow-xl">
-            <PrimarySidebar />
+            <PrimarySidebar toujoursEtendue />
             <SecondarySidebar />
           </div>
           <button type="button" className="flex-1 bg-black/40" aria-label="Fermer le menu" onClick={() => setMenuOuvert(false)} />

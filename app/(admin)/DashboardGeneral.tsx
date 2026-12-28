@@ -4,16 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
+import { AccesRapide } from "@/components/AccesRapide";
 import { formaterPrix, type TableauDeBordGeneral } from "@/lib/types";
 import {
   BagIcon,
   CashIcon,
   ClientsIcon,
-  CommerciauxIcon,
-  CoordinateursIcon,
-  FournisseursIcon,
   HelpCircleIcon,
-  LivreursIcon,
   MaintenanceServiceIcon,
   OperationsIcon,
   RefreshIcon,
@@ -223,33 +220,6 @@ function GraphiqueInscriptions({ data }: { data: { jour: string; total: number }
   );
 }
 
-function CarteRaccourci({
-  href,
-  titre,
-  icone: Icone,
-  gradient,
-  delai,
-}: {
-  href: string;
-  titre: string;
-  icone: typeof OperationsIcon;
-  gradient: string;
-  delai: number;
-}) {
-  return (
-    <Link
-      href={href}
-      className="animate-dash-fade-in-up group flex flex-col items-center gap-2 rounded-2xl border border-brand-line bg-white py-4 text-center shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-transparent hover:shadow-xl"
-      style={{ animationDelay: `${delai}ms` }}
-    >
-      <span className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 ${gradient}`}>
-        <Icone className="h-4.5 w-4.5" />
-      </span>
-      <p className="text-xs font-semibold text-brand-ink">{titre}</p>
-    </Link>
-  );
-}
-
 export function DashboardGeneral() {
   const { token } = useAuth();
   const [donnees, setDonnees] = useState<TableauDeBordGeneral | null>(null);
@@ -314,6 +284,20 @@ export function DashboardGeneral() {
           Impossible de charger le tableau de bord — réessaie avec le bouton &quot;Actualiser&quot;.
         </p>
       ) : null}
+
+      <AccesRapide
+        badges={
+          donnees
+            ? {
+                "/commandes": donnees.commandes.en_attente,
+                "/operations": donnees.a_traiter.produits_a_valider,
+                "/clients": donnees.a_traiter.reclamations_nouvelles,
+                "/maintenance": donnees.a_traiter.pannes_en_attente,
+                "/livreurs": donnees.a_traiter.retraits_en_attente,
+              }
+            : undefined
+        }
+      />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <CarteKpi
@@ -461,21 +445,6 @@ export function DashboardGeneral() {
               <p className="text-xs text-brand-muted">Produits indisponibles</p>
             </div>
           </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <p className="text-sm font-bold text-brand-ink">Accès rapide</p>
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-9">
-          <CarteRaccourci href="/operations" titre="Operations" icone={OperationsIcon} gradient="bg-gradient-to-br from-blue-500 to-[color:var(--brand-blue-end)]" delai={0} />
-          <CarteRaccourci href="/commandes" titre="Commandes" icone={BagIcon} gradient="bg-gradient-to-br from-emerald-400 to-emerald-600" delai={30} />
-          <CarteRaccourci href="/clients" titre="Clients" icone={ClientsIcon} gradient="bg-gradient-to-br from-sky-400 to-sky-600" delai={60} />
-          <CarteRaccourci href="/commerciaux" titre="Commerciaux" icone={CommerciauxIcon} gradient="bg-gradient-to-br from-pink-400 to-pink-600" delai={90} />
-          <CarteRaccourci href="/fournisseurs" titre="Fournisseurs" icone={FournisseursIcon} gradient="bg-gradient-to-br from-violet-400 to-violet-600" delai={120} />
-          <CarteRaccourci href="/livreurs" titre="Livreurs" icone={LivreursIcon} gradient="bg-gradient-to-br from-orange-400 to-orange-600" delai={150} />
-          <CarteRaccourci href="/maintenance" titre="Maintenance" icone={MaintenanceServiceIcon} gradient="bg-gradient-to-br from-rose-400 to-rose-600" delai={180} />
-          <CarteRaccourci href="/coordinateurs" titre="Coordinateurs" icone={CoordinateursIcon} gradient="bg-gradient-to-br from-teal-400 to-teal-600" delai={210} />
-          <CarteRaccourci href="/finance" titre="Comptabilité" icone={CashIcon} gradient="bg-gradient-to-br from-amber-400 to-amber-600" delai={240} />
         </div>
       </div>
     </div>
