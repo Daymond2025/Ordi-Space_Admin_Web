@@ -20,6 +20,7 @@ import { ChevronLeftIcon, CommerciauxIcon, MailIcon, PencilIcon, PhoneIcon, Tras
 import { BadgePresence } from "@/components/BadgePresence";
 import { PageHero } from "@/components/PageHero";
 import { ProduitsAssignes } from "./ProduitsAssignes";
+import { PortefeuilleCommercial } from "./PortefeuilleCommercial";
 
 const CHAMP = "h-10 rounded-xl border border-brand-line px-3 text-sm";
 
@@ -337,6 +338,8 @@ export function FicheCommercial({ commercialId }: { commercialId: number }) {
       ) : (
         <p className="py-10 text-center text-sm text-brand-muted">Chargement…</p>
       )}
+
+      <PortefeuilleCommercial commercialId={commercialId} />
 
       {utilisateur ? <ProduitsAssignes commercialId={commercialId} modifiable={utilisateur.statut_compte !== "supprime"} /> : null}
 

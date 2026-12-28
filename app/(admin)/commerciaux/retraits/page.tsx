@@ -7,6 +7,7 @@ import { formaterDateHeure, formaterPrix, type RetraitAdmin, type ReponseRetrait
 import { CheckIcon, FinanceIcon, XIcon } from "@/components/icons";
 import { ModalSaisie } from "@/components/ModalSaisie";
 import { PageHero } from "@/components/PageHero";
+import { ControlePortefeuilles } from "@/components/commerciaux/ControlePortefeuilles";
 
 const ONGLETS: { id: StatutRetraitAdmin | "tous"; label: string }[] = [
   { id: "en_attente", label: "En attente" },
@@ -44,6 +45,7 @@ export default function RetraitsCommerciauxPage() {
   const [erreur, setErreur] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
 
   const charger = useCallback(
     (jeton: string, annule: () => boolean = () => false) => {
@@ -83,14 +85,17 @@ export default function RetraitsCommerciauxPage() {
         body: corps,
       });
     } catch (e) {
-      return e instanceof ApiRequestError ? e.message : "Impossible de traiter cette demande.";
+      return e instanceof ApiRequestError ? (e.fields?.statut?.[0] ?? e.message) : "Impossible de traiter cette demande.";
     }
     setMessage(
       action.type === "valider"
-        ? `Retrait de ${formaterPrix(action.retrait.montant)} FCFA marqué comme payé — ${action.retrait.livreur} a été notifié.`
+        ? `Retrait de ${formaterPrix(action.retrait.montant)} FCFA marqué comme payé et déduit du portefeuille de ${action.retrait.livreur}${
+            action.retrait.solde_portefeuille != null ? ` (il lui reste ${formaterPrix(action.retrait.solde_portefeuille - action.retrait.montant)} FCFA)` : ""
+          } — il a été notifié.`
         : `Retrait refusé — ${action.retrait.livreur} a été notifié et son montant est de nouveau disponible.`
     );
     setAction(null);
+    setVersion((v) => v + 1);
     await charger(token);
   }
 
@@ -109,6 +114,8 @@ export default function RetraitsCommerciauxPage() {
           { valeur: stats ? stats.refuse.nombre : "—", label: "Refusés" },
         ]}
       />
+
+      {token ? <ControlePortefeuilles token={token} version={version} onCorrige={() => token && charger(token)} /> : null}
 
       <div className="flex gap-2">
         {ONGLETS.map((o) => (
@@ -141,6 +148,7 @@ export default function RetraitsCommerciauxPage() {
                 <th className="px-4 py-3">Commercial</th>
                 <th className="px-4 py-3">Envoyer à</th>
                 <th className="px-4 py-3 text-right">Montant</th>
+                <th className="px-4 py-3 text-right">Portefeuille</th>
                 <th className="px-4 py-3">Demandé le</th>
                 <th className="px-4 py-3">Statut</th>
                 <th className="px-4 py-3 text-right">Action</th>
@@ -160,6 +168,20 @@ export default function RetraitsCommerciauxPage() {
                       <p className="text-xs text-brand-muted">{r.telephone}</p>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-extrabold text-brand-ink">{formaterPrix(r.montant)} F</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right text-xs">
+                      {r.solde_portefeuille == null ? (
+                        <span className="text-brand-muted">—</span>
+                      ) : r.statut === "en_attente" ? (
+                        <>
+                          <p className="text-brand-muted">Solde : <span className="font-semibold text-brand-ink">{formaterPrix(r.solde_portefeuille)} F</span></p>
+                          <p className={r.solde_portefeuille - r.montant < 0 ? "font-bold text-rose-600" : "text-emerald-700"}>
+                            {r.solde_portefeuille - r.montant < 0 ? "Solde insuffisant" : `Après paiement : ${formaterPrix(r.solde_portefeuille - r.montant)} F`}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-brand-muted">Solde actuel : <span className="font-semibold text-brand-ink">{formaterPrix(r.solde_portefeuille)} F</span></p>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-brand-muted">{formaterDateHeure(r.created_at)}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${statut.classe}`}>{statut.libelle}</span>
@@ -207,6 +229,11 @@ export default function RetraitsCommerciauxPage() {
               <p className="text-xs text-brand-muted">
                 {action.retrait.livreur} · {action.retrait.telephone}
               </p>
+              {action.type === "valider" && action.retrait.solde_portefeuille != null ? (
+                <p className="mt-1 text-xs text-brand-ink">
+                  Portefeuille : {formaterPrix(action.retrait.solde_portefeuille)} F → <strong>{formaterPrix(action.retrait.solde_portefeuille - action.retrait.montant)} F</strong> après ce paiement.
+                </p>
+              ) : null}
             </>
           }
           libelle={action.type === "valider" ? "Référence du transfert" : "Motif du refus (visible par le commercial)"}

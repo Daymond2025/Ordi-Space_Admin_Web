@@ -1186,6 +1186,8 @@ export type RetraitAdmin = {
   remarque: string | null;
   created_at: string;
   traite_le: string | null;
+  /** Commercial : solde actuel de son portefeuille (le retrait payé en sera déduit) ; null pour les autres rôles. */
+  solde_portefeuille?: number | null;
 };
 
 export type ReponseRetraitsAdmin = {
