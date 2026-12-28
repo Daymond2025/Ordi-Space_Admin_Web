@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
 import { AccesRapide } from "@/components/AccesRapide";
+import { Panorama } from "@/components/panorama/Panorama";
 import { formaterPrix, type TableauDeBordGeneral } from "@/lib/types";
 import {
   BagIcon,
@@ -368,7 +369,10 @@ export function DashboardGeneral() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {token ? <Panorama token={token} /> : null}
+
+      <h2 className="-mb-2 text-sm font-bold text-brand-ink">La plateforme</h2>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div
           className="animate-dash-fade-in-up rounded-2xl border border-brand-line bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg"
           style={{ animationDelay: "220ms" }}
@@ -383,27 +387,6 @@ export function DashboardGeneral() {
                   { label: "Livreurs", valeur: donnees.utilisateurs.livreurs, couleur: "#F97316" },
                   { label: "Coordinateurs", valeur: donnees.utilisateurs.coordinateurs, couleur: "#10B981" },
                   { label: "Commerciaux", valeur: donnees.utilisateurs.commerciaux, couleur: "#F43F5E" },
-                ]}
-              />
-            ) : (
-              <p className="py-4 text-center text-sm text-brand-muted">Chargement…</p>
-            )}
-          </div>
-        </div>
-
-        <div
-          className="animate-dash-fade-in-up rounded-2xl border border-brand-line bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg"
-          style={{ animationDelay: "260ms" }}
-        >
-          <p className="text-sm font-bold text-brand-ink">Commandes par statut</p>
-          <div className="mt-4">
-            {donnees ? (
-              <RepartitionBarre
-                items={[
-                  { label: "En attente", valeur: donnees.commandes.en_attente, couleur: "#F59E0B" },
-                  { label: "En cours", valeur: donnees.commandes.en_cours, couleur: "#00BFFF" },
-                  { label: "Livrées", valeur: donnees.commandes.livrees, couleur: "#10B981" },
-                  { label: "Annulées", valeur: donnees.commandes.annulees, couleur: "#EF4444" },
                 ]}
               />
             ) : (
