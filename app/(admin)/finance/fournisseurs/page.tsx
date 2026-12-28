@@ -7,6 +7,10 @@ import { apiFetch } from "@/lib/api";
 import { formaterDate, formaterPrix, type PortefeuilleGlobalAdmin } from "@/lib/types";
 import { FinanceIcon } from "@/components/icons";
 import { PageHero } from "@/components/PageHero";
+import { BoutonPayerFournisseur } from "@/components/BoutonPayerFournisseur";
+import type { Engagements } from "@/lib/compta";
+
+type AVerser = { id: number; nom: string | null; portefeuille: number; stock: number };
 
 const ONGLETS_STATUT = [
   { id: "tous", label: "Tous" },
@@ -25,8 +29,8 @@ const ONGLETS_PERIODE = [
 /**
  * Portefeuille global du Coordinateur (GET /coordinateur/portefeuille,
  * agrège tous les fournisseurs) — le règlement groupé par fournisseur
- * ("Payer tout") se fait depuis la fiche fournisseur (/fournisseurs/{id}),
- * pas ici (même convention que côté Coordinateur).
+ * En tête : chaque fournisseur à qui Ordi'Space doit de l'argent (portefeuille
+ * + dettes du stock, GET /admin/comptabilite/engagements) avec son bouton « Payer ».
  */
 export default function PaiementsFournisseursPage() {
   const { token } = useAuth();
@@ -34,6 +38,39 @@ export default function PaiementsFournisseursPage() {
   const [periode, setPeriode] = useState<(typeof ONGLETS_PERIODE)[number]["id"]>("tout");
   const [portefeuille, setPortefeuille] = useState<PortefeuilleGlobalAdmin | null>(null);
   const [erreur, setErreur] = useState(false);
+  const [aVerser, setAVerser] = useState<AVerser[] | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    if (!token) return;
+    let annule = false;
+    apiFetch<Engagements>("/admin/comptabilite/engagements", { token })
+      .then((e) => {
+        if (annule) return;
+        const parId = new Map<number, AVerser>();
+        for (const cle of ["fournisseurs", "achats_stock"] as const) {
+          for (const l of e.a_payer.find((b) => b.cle === cle)?.lignes ?? []) {
+            const id = Number(l.id);
+            const f = parId.get(id) ?? { id, nom: l.nom, portefeuille: 0, stock: 0 };
+            if (cle === "fournisseurs") f.portefeuille += l.montant;
+            else f.stock += l.montant;
+            parId.set(id, f);
+          }
+        }
+        setAVerser([...parId.values()].sort((a, b) => b.portefeuille + b.stock - (a.portefeuille + a.stock)));
+      })
+      .catch(() => {
+        if (!annule) setAVerser([]);
+      });
+    return () => {
+      annule = true;
+    };
+  }, [token, version]);
+
+  const apresPaiement = () => {
+    setVersion((v) => v + 1);
+    setPortefeuille(null);
+  };
 
   useEffect(() => {
     if (!token) return;
@@ -55,7 +92,7 @@ export default function PaiementsFournisseursPage() {
     return () => {
       annule = true;
     };
-  }, [token, statut, periode]);
+  }, [token, statut, periode, version]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -69,6 +106,42 @@ export default function PaiementsFournisseursPage() {
           { valeur: portefeuille ? `${formaterPrix(portefeuille.total_paye)} CFA` : "—", label: "Payé" },
         ]}
       />
+
+      <section className="rounded-2xl border border-brand-line bg-white p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-brand-ink">À payer maintenant</h2>
+            <p className="text-xs text-brand-muted">Ventes à reverser et dettes du stock, réglées en une fois par fournisseur.</p>
+          </div>
+          {aVerser && aVerser.length > 0 ? (
+            <p className="text-lg font-extrabold text-emerald-700">
+              {formaterPrix(aVerser.reduce((s, f) => s + f.portefeuille + f.stock, 0))} CFA
+            </p>
+          ) : null}
+        </div>
+        {aVerser === null ? (
+          <p className="py-4 text-center text-sm text-brand-muted">Chargement…</p>
+        ) : aVerser.length === 0 ? (
+          <p className="py-4 text-center text-sm text-brand-muted">Aucun fournisseur à payer pour le moment.</p>
+        ) : (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {aVerser.map((f) => (
+              <div key={f.id} className="flex items-center justify-between gap-3 rounded-xl border border-brand-line p-3">
+                <div className="min-w-0">
+                  <Link href={`/fournisseurs/${f.id}`} className="block truncate text-sm font-bold text-brand-ink hover:underline">
+                    {f.nom ?? "Fournisseur"}
+                  </Link>
+                  <p className="text-xs text-brand-muted">
+                    {formaterPrix(f.portefeuille + f.stock)} CFA
+                    {f.stock > 0 ? ` · dont stock ${formaterPrix(f.stock)}` : ""}
+                  </p>
+                </div>
+                <BoutonPayerFournisseur fournisseurId={f.id} nom={f.nom} onPaye={apresPaiement} />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <div className="flex items-center justify-between gap-4">
         <div className="flex gap-2">

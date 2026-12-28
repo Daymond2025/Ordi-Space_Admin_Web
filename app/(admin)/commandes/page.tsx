@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode, type SVGProps } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { ApiRequestError, apiFetch } from "@/lib/api";
 import {
@@ -17,6 +17,10 @@ import {
 import { BagIcon, CheckIcon, ChevronRightIcon, ImagePlaceholderIcon, SearchIcon, ShieldCheckIcon, TrashIcon } from "@/components/icons";
 import { ModaleSuppressionCommande } from "@/components/ModaleSuppressionCommande";
 import { PageHero } from "@/components/PageHero";
+import { usePreference } from "@/lib/preference";
+
+const PAR_PAGE = 10;
+type Vue = "liste" | "grille";
 
 const ONGLETS: { id: StatutCommandeCentrale | "toutes"; label: string }[] = [
   { id: "en_attente", label: "À confirmer" },
@@ -132,10 +136,12 @@ export default function CommandesPage() {
   const [enCours, setEnCours] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [aSupprimer, setASupprimer] = useState<CommandeCentrale | null>(null);
+  // Liste ou grille de cartes, mémorisé sur cet appareil.
+  const [vue, setVue] = usePreference<Vue>("admin.commandes.vue", "liste");
 
   const charger = useCallback(
     (jeton: string, annule: () => boolean = () => false) => {
-      const params = new URLSearchParams({ per_page: "25", page: String(page) });
+      const params = new URLSearchParams({ per_page: String(PAR_PAGE), page: String(page) });
       if (onglet !== "toutes") params.set("statut", onglet);
       if (origine !== "toutes") params.set("origine", origine);
       if (recherche) params.set("q", recherche);
@@ -184,6 +190,66 @@ export default function CommandesPage() {
     }
   }
 
+  /** Confirmer / Détails / Supprimer — mêmes actions en liste et en grille. */
+  function actions(c: CommandeCentrale) {
+    return (
+      <div className="flex items-center justify-end gap-2">
+      {c.statut_commande === "en_attente" ? (
+        aConfirmer === c.id ? (
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => valider(c)}
+              disabled={enCours === c.id}
+              className="bg-gradient-brand-blue rounded-full px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-60"
+            >
+              {enCours === c.id ? "…" : "Confirmer"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAConfirmer(null)}
+              className="rounded-full border border-brand-line px-3.5 py-2 text-xs font-semibold text-brand-muted"
+            >
+              Non
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAConfirmer(c.id)}
+            className="ml-auto flex items-center gap-1.5 whitespace-nowrap rounded-full border border-brand-line px-3.5 py-2 text-xs font-semibold text-brand-ink"
+          >
+            <CheckIcon className="h-3.5 w-3.5" />
+            Confirmer
+          </button>
+        )
+      ) : (
+        <Link
+          href={`/clients/commandes/${c.id}`}
+          className="ml-auto flex w-fit items-center gap-1 whitespace-nowrap rounded-full border border-brand-line px-3.5 py-2 text-xs font-semibold text-brand-ink"
+        >
+          Détails
+          <ChevronRightIcon className="h-3.5 w-3.5" />
+        </Link>
+      )}
+      <button
+        type="button"
+        onClick={() => setASupprimer(c)}
+        title="Supprimer définitivement"
+        aria-label={`Supprimer définitivement la commande n°${c.id}`}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-line text-brand-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+      >
+        <TrashIcon className="h-3.5 w-3.5" />
+      </button>
+      </div>
+    );
+  }
+
+  function changerPage(p: number) {
+    setPage(p);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   const stats = reponse?.stats;
   const liste = reponse?.commandes ?? null;
   const parStatut = stats?.par_statut;
@@ -229,6 +295,23 @@ export default function CommandesPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <div className="flex rounded-full border border-brand-line bg-white p-1" role="group" aria-label="Affichage des commandes">
+            {(["liste", "grille"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setVue(v)}
+                aria-pressed={vue === v}
+                title={v === "liste" ? "Afficher en liste" : "Afficher en grille de cartes"}
+                className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+                  vue === v ? "bg-brand-ink text-white" : "text-brand-muted hover:text-brand-ink"
+                }`}
+              >
+                {v === "liste" ? <IconeListe className="h-3.5 w-3.5" /> : <IconeGrille className="h-3.5 w-3.5" />}
+                {v === "liste" ? "Liste" : "Grille"}
+              </button>
+            ))}
+          </div>
           <select
             value={origine}
             onChange={(e) => {
@@ -273,6 +356,13 @@ export default function CommandesPage() {
         <p className="py-10 text-center text-sm text-brand-muted">Aucune commande ne correspond.</p>
       ) : (
         <>
+          {vue === "grille" ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {liste.data.map((c) => (
+                <CarteCommande key={c.id} c={c} actions={actions(c)} onOuvrir={() => router.push(`/clients/commandes/${c.id}`)} />
+              ))}
+            </div>
+          ) : (
           <div className="overflow-x-auto rounded-2xl border border-brand-line bg-white">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-[11px] font-semibold uppercase text-brand-muted">
@@ -370,55 +460,7 @@ export default function CommandesPage() {
                       </td>
                       {/* Les actions ne doivent pas ouvrir la fiche. */}
                       <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-2">
-                        {c.statut_commande === "en_attente" ? (
-                          aConfirmer === c.id ? (
-                            <div className="flex justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => valider(c)}
-                                disabled={enCours === c.id}
-                                className="bg-gradient-brand-blue rounded-full px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-60"
-                              >
-                                {enCours === c.id ? "…" : "Confirmer"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setAConfirmer(null)}
-                                className="rounded-full border border-brand-line px-3.5 py-2 text-xs font-semibold text-brand-muted"
-                              >
-                                Non
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setAConfirmer(c.id)}
-                              className="ml-auto flex items-center gap-1.5 whitespace-nowrap rounded-full border border-brand-line px-3.5 py-2 text-xs font-semibold text-brand-ink"
-                            >
-                              <CheckIcon className="h-3.5 w-3.5" />
-                              Confirmer
-                            </button>
-                          )
-                        ) : (
-                          <Link
-                            href={`/clients/commandes/${c.id}`}
-                            className="ml-auto flex w-fit items-center gap-1 whitespace-nowrap rounded-full border border-brand-line px-3.5 py-2 text-xs font-semibold text-brand-ink"
-                          >
-                            Détails
-                            <ChevronRightIcon className="h-3.5 w-3.5" />
-                          </Link>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setASupprimer(c)}
-                          title="Supprimer définitivement"
-                          aria-label={`Supprimer définitivement la commande n°${c.id}`}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-line text-brand-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                        >
-                          <TrashIcon className="h-3.5 w-3.5" />
-                        </button>
-                        </div>
+                        {actions(c)}
                       </td>
                     </tr>
                   );
@@ -426,30 +468,9 @@ export default function CommandesPage() {
               </tbody>
             </table>
           </div>
+          )}
 
-          {liste.last_page > 1 ? (
-            <div className="flex items-center justify-center gap-3 text-xs font-semibold text-brand-muted">
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-                className="rounded-full border border-brand-line bg-white px-4 py-2 disabled:opacity-40"
-              >
-                Précédent
-              </button>
-              <span>
-                Page {liste.current_page} / {liste.last_page} · {liste.total} commandes
-              </span>
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.min(liste.last_page, p + 1))}
-                disabled={page >= liste.last_page}
-                className="rounded-full border border-brand-line bg-white px-4 py-2 disabled:opacity-40"
-              >
-                Suivant
-              </button>
-            </div>
-          ) : null}
+          <PaginationCommandes page={liste.current_page} derniere={liste.last_page} total={liste.total} onPage={changerPage} />
         </>
       )}
 
@@ -466,5 +487,134 @@ export default function CommandesPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+/** Carte d'une commande (vue grille) : photo, client, livraison, montant, statut et actions. */
+function CarteCommande({ c, actions, onOuvrir }: { c: CommandeCentrale; actions: ReactNode; onOuvrir: () => void }) {
+  const statut = STYLE_STATUT[c.statut_commande] ?? { classe: "bg-slate-100 text-slate-500", libelle: c.statut_commande };
+  const orig = libelleOrigine(c);
+  const { date, pastille } = echeanceLivraison(c);
+  return (
+    <article
+      onClick={onOuvrir}
+      onKeyDown={(e) => e.key === "Enter" && onOuvrir()}
+      tabIndex={0}
+      aria-label={`Voir le détail de la commande n°${c.id}`}
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-brand-line bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[color:var(--brand-blue-end)]/30"
+    >
+      <div className="relative h-36 bg-[#EEF1F6]">
+        {c.photo ? (
+          <Image src={c.photo} alt="" fill sizes="(min-width: 1536px) 25vw, (min-width: 1280px) 33vw, 50vw" className="object-cover" />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center text-brand-muted">
+            <ImagePlaceholderIcon className="h-8 w-8" />
+          </span>
+        )}
+        <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm ${statut.classe}`}>{statut.libelle}</span>
+        <span className="absolute right-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[color:var(--brand-blue-end)] shadow-sm">n°{c.id}</span>
+      </div>
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <div>
+          <p className="line-clamp-2 text-sm font-bold text-brand-ink">{c.nom_produit ?? "—"}</p>
+          <p className="text-xs text-brand-muted">
+            Qté {c.quantite}
+            {c.nombre_lignes > 1 ? ` · +${c.nombre_lignes - 1} autre(s) produit(s)` : ""} · {formaterDate(c.date)}
+          </p>
+        </div>
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-brand-ink">{c.client || "Client"}</p>
+            <p className="text-xs text-brand-muted">{c.client_telephone}</p>
+          </div>
+          <p className="whitespace-nowrap text-base font-extrabold text-brand-ink">{formaterPrix(c.total_a_payer)} F</p>
+        </div>
+        <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs">
+          {c.livraison ? (
+            <>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-semibold text-brand-ink">{date ? formaterDateHeure(date) : "Dès que possible"}</span>
+                {pastille ? <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${pastille.classe}`}>{pastille.texte}</span> : null}
+              </div>
+              <p className="mt-0.5 truncate text-brand-muted">{c.livraison.localite ?? "Lieu non précisé"}</p>
+            </>
+          ) : (
+            <p className="text-brand-muted">Produit numérique</p>
+          )}
+        </div>
+        <p className="truncate text-[11px] text-brand-muted">
+          {orig.titre}
+          {orig.detail ? ` · ${orig.detail}` : ""}
+        </p>
+        {c.motif_statut ? <p className="line-clamp-2 text-[11px] text-brand-muted">{c.motif_statut}</p> : null}
+        <div className="mt-auto pt-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          {actions}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/** Pages numérotées : « 1 … 4 5 6 … 20 », avec premières/dernières et le nombre total. */
+function PaginationCommandes({ page, derniere, total, onPage }: { page: number; derniere: number; total: number; onPage: (p: number) => void }) {
+  if (total === 0) return null;
+  const debut = (page - 1) * PAR_PAGE + 1;
+  const fin = Math.min(page * PAR_PAGE, total);
+  const numeros: (number | "…")[] = [];
+  for (let p = 1; p <= derniere; p++) {
+    if (p === 1 || p === derniere || Math.abs(p - page) <= 1) numeros.push(p);
+    else if (numeros[numeros.length - 1] !== "…") numeros.push("…");
+  }
+  const bouton = "flex h-9 min-w-9 items-center justify-center rounded-full border px-3 text-xs font-semibold transition-colors disabled:opacity-40";
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-line bg-white px-4 py-3">
+      <p className="text-xs text-brand-muted">
+        Commandes <span className="font-semibold text-brand-ink">{debut}–{fin}</span> sur <span className="font-semibold text-brand-ink">{total}</span>
+      </p>
+      {derniere > 1 ? (
+        <nav className="flex items-center gap-1.5" aria-label="Pages des commandes">
+          <button type="button" onClick={() => onPage(page - 1)} disabled={page <= 1} className={`${bouton} border-brand-line bg-white text-brand-ink`} aria-label="Page précédente">
+            <ChevronRightIcon className="h-3.5 w-3.5 rotate-180" />
+          </button>
+          {numeros.map((n, i) =>
+            n === "…" ? (
+              <span key={`e${i}`} className="px-1 text-xs text-brand-muted">…</span>
+            ) : (
+              <button
+                key={n}
+                type="button"
+                onClick={() => onPage(n)}
+                aria-current={n === page ? "page" : undefined}
+                className={`${bouton} ${n === page ? "border-brand-ink bg-brand-ink text-white" : "border-brand-line bg-white text-brand-ink hover:bg-slate-50"}`}
+              >
+                {n}
+              </button>
+            ),
+          )}
+          <button type="button" onClick={() => onPage(page + 1)} disabled={page >= derniere} className={`${bouton} border-brand-line bg-white text-brand-ink`} aria-label="Page suivante">
+            <ChevronRightIcon className="h-3.5 w-3.5" />
+          </button>
+        </nav>
+      ) : null}
+    </div>
+  );
+}
+
+function IconeListe(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" {...props}>
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+    </svg>
+  );
+}
+
+function IconeGrille(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" {...props}>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </svg>
   );
 }

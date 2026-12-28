@@ -7,9 +7,14 @@ import { apiFetch } from "@/lib/api";
 import { API_COMPTA, dateCourte, nomMois, useRessource, type APayer, type PartAPayer, type Reglages } from "@/lib/compta-saisies";
 import { Chargement, CptShell, F, I, Tuile, useAjout } from "@/components/comptabilite/cpt";
 import { FormDette, FormMarquerPaye, FormPayerCharge } from "@/components/comptabilite/formulaires";
+import { BoutonPayerFournisseur } from "@/components/BoutonPayerFournisseur";
 
 const GROUPES: Record<string, string> = { relais: "Points relais", livreur: "Livreurs" };
 const OBJET: Record<string, string> = { commission_relais: "Commission", livraison: "Livraison" };
+/** Blocs payés fournisseur par fournisseur depuis cette page. */
+const PAYABLES = ["fournisseurs", "achats_stock"];
+/** Portefeuilles payés en validant les demandes de retrait. */
+const RETRAITS: Record<string, string> = { commerciaux: "/commerciaux/retraits", apporteurs: "/livreurs/retraits" };
 
 export default function APayerPage() {
   return (
@@ -187,24 +192,59 @@ function APayerContenu() {
             <header>
               <div>
                 <h3>Fournisseurs et portefeuilles</h3>
-                <p className="mut petit">Payés depuis leurs pages : retraits des commerciaux et apporteurs, règlements des fournisseurs.</p>
+                <p className="mut petit">Payez chaque fournisseur ici (ventes à reverser et dettes du stock en une fois). Commerciaux et apporteurs : en validant leurs retraits.</p>
               </div>
               <Link href="/finance/engagements" className="btn mini">
                 Détail
               </Link>
             </header>
-            {data.portefeuilles.map((b) => (
-              <div key={b.cle} className="ligne">
-                <div>
-                  <div className="t">{b.libelle}</div>
-                  <div className="d">
-                    {b.lignes.slice(0, 3).map((l) => `${l.nom} ${F(l.montant)}`).join(" · ")}
-                    {b.lignes.length > 3 ? ` · +${b.lignes.length - 3}` : ""}
+            {data.portefeuilles.map((b) =>
+              PAYABLES.includes(b.cle) ? (
+                // Fournisseurs : un bouton « Payer » par fournisseur (portefeuille + dettes du stock en une fois).
+                <details key={b.cle} className="ligne" style={{ display: "block" }} open={b.lignes.length > 0}>
+                  <summary style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 12, alignItems: "center", cursor: "pointer", listStyle: "none" }}>
+                    <div>
+                      <div className="t">{b.libelle}</div>
+                      <div className="d">{b.lignes.length} fournisseur{b.lignes.length > 1 ? "s" : ""}</div>
+                    </div>
+                    <div className="m">{F(b.montant)}</div>
+                  </summary>
+                  {b.lignes.map((l) => (
+                    <div key={l.id} className="ligne" style={{ paddingLeft: 12 }}>
+                      <div>
+                        <div className="t">
+                          <Link href={`/fournisseurs/${l.id}`} style={{ color: "var(--act)" }}>
+                            {l.nom ?? "Fournisseur"}
+                          </Link>
+                        </div>
+                      </div>
+                      <div className="m" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        {F(l.montant)}
+                        <BoutonPayerFournisseur fournisseurId={l.id} nom={l.nom} montant={l.montant} onPaye={recharger} className="btn pri mini" />
+                      </div>
+                    </div>
+                  ))}
+                </details>
+              ) : (
+                <div key={b.cle} className="ligne">
+                  <div>
+                    <div className="t">{b.libelle}</div>
+                    <div className="d">
+                      {b.lignes.slice(0, 3).map((l) => `${l.nom} ${F(l.montant)}`).join(" · ")}
+                      {b.lignes.length > 3 ? ` · +${b.lignes.length - 3}` : ""}
+                    </div>
                   </div>
+                  <div className="m">{F(b.montant)}</div>
+                  {RETRAITS[b.cle] && b.montant > 0 ? (
+                    <div className="act">
+                      <Link href={RETRAITS[b.cle]} className="btn pri mini">
+                        Payer les retraits
+                      </Link>
+                    </div>
+                  ) : null}
                 </div>
-                <div className="m">{F(b.montant)}</div>
-              </div>
-            ))}
+              ),
+            )}
           </section>
         </>
       )}

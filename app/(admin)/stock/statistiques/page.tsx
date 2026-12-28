@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
 import { chaineRequete, CIRCUITS, dateJ, fcfa, libelleType, pct, TYPES_DECLARATION, type DroitsStock, type LieuCourt } from "@/lib/stock";
 import { GardeStock } from "@/components/stock/GardeStock";
+import { BoutonPayerFournisseur } from "@/components/BoutonPayerFournisseur";
 import { Barres, BarresH, Courbe } from "@/components/stock/Graphiques";
 import { BarreFiltres, Carte, CarteChiffre, EnTete, Erreur, messageErreur, Montant, NonDispo, PiedExport, Tableau, Texte, useFiltresStock } from "@/components/stock/ui";
 
@@ -18,7 +19,7 @@ type Stats = {
     parCircuit: { circuit: string; colis: number; marge: number | null; marge_pct: number | null }[];
     ouPart: Record<string, number>;
     parType: { type_transaction: string; colis: number; chiffre_affaires: number; marge: number | null; marge_pct: number | null }[];
-    dettes: { fournisseur: string | null; achat: number; vente_depot: number; vente_sous_traitance: number; total: number }[];
+    dettes: { fournisseur_id: number | null; fournisseur: string | null; achat: number; vente_depot: number; vente_sous_traitance: number; total: number }[];
     commissionsRelais: { lieu: string | null; colis: number; montant: number }[];
   } | null;
   top_produits: { produit: string | null; unites: number; chiffre_affaires: number; marge: number | null }[];
@@ -49,6 +50,7 @@ function Contenu({ droits }: { droits: DroitsStock }) {
   const [filtres, setFiltres] = useFiltresStock();
   const [res, setRes] = useState<{ cle: string; s: Stats } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
   const cle = chaineRequete({ date_debut: filtres.date_debut, date_fin: filtres.date_fin, lieu_id: filtres.lieu_id, fournisseur_id: filtres.fournisseur_id, type_transaction: filtres.type_transaction });
 
   useEffect(() => {
@@ -56,7 +58,7 @@ function Contenu({ droits }: { droits: DroitsStock }) {
     apiFetch<Stats>(`/admin/stock/statistiques${cle}`, { token })
       .then((s) => setRes({ cle, s }))
       .catch((e) => setErreur(messageErreur(e)));
-  }, [token, cle]);
+  }, [token, cle, version]);
 
   const s = res?.s;
   const prix = droits.voit_prix_achat;
@@ -133,6 +135,14 @@ function Contenu({ droits }: { droits: DroitsStock }) {
                       { titre: "Dépôt-vente", classe: "text-right", rendu: (l) => <Montant v={l.vente_depot} /> },
                       { titre: "Sous-traitance", classe: "text-right", rendu: (l) => <Montant v={l.vente_sous_traitance} /> },
                       { titre: "Total", classe: "text-right", rendu: (l) => <span className="font-bold"><Montant v={l.total} /></span> },
+                      {
+                        titre: "",
+                        classe: "text-right",
+                        rendu: (l) =>
+                          l.fournisseur_id ? (
+                            <BoutonPayerFournisseur fournisseurId={l.fournisseur_id} nom={l.fournisseur} montant={l.total} onPaye={() => setVersion((v) => v + 1)} />
+                          ) : null,
+                      },
                     ]}
                   />
                 </Carte>

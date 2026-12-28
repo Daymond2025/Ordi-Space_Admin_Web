@@ -7,6 +7,10 @@ import { exporterCsv, fcfa } from "@/lib/stock";
 import { useCompta, type BlocEngagement, type Engagements } from "@/lib/compta";
 import { Badge, Carte, CarteChiffre, EnTete, Erreur, PiedExport } from "@/components/stock/ui";
 import { MontantSigne, Note } from "@/components/comptabilite/ui";
+import { BoutonPayerFournisseur } from "@/components/BoutonPayerFournisseur";
+
+/** Blocs dont chaque ligne est un fournisseur à payer directement d'ici. */
+const PAYABLES = ["fournisseurs", "achats_stock"];
 
 /** Où aller pour régler chaque dette ou encaisser chaque créance. */
 const LIENS: Record<string, { href: string; label: string }> = {
@@ -21,7 +25,9 @@ const LIENS: Record<string, { href: string; label: string }> = {
 /** Ce qu'Ordi'Space doit et ce qu'on lui doit, aujourd'hui. */
 export default function EngagementsPage() {
   const { token } = useAuth();
-  const { data: e, erreur } = useCompta<Engagements>(token, "/admin/comptabilite/engagements");
+  const [version, setVersion] = useState(0);
+  const { data: e, erreur } = useCompta<Engagements>(token, `/admin/comptabilite/engagements?v=${version}`);
+  const recharger = () => setVersion((v) => v + 1);
 
   function exporter() {
     if (!e) return;
@@ -55,7 +61,7 @@ export default function EngagementsPage() {
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
             <Carte titre="Ordi’Space doit">
-              <div className="flex flex-col gap-3">{e.a_payer.map((b) => <Bloc key={b.cle} bloc={b} ton="orange" />)}</div>
+              <div className="flex flex-col gap-3">{e.a_payer.map((b) => <Bloc key={b.cle} bloc={b} ton="orange" onPaye={recharger} />)}</div>
             </Carte>
             <Carte titre="On doit à Ordi’Space">
               <div className="flex flex-col gap-3">{e.a_recevoir.map((b) => <Bloc key={b.cle} bloc={b} ton="bleu" />)}</div>
@@ -74,8 +80,9 @@ export default function EngagementsPage() {
   );
 }
 
-function Bloc({ bloc, ton }: { bloc: BlocEngagement; ton: "orange" | "bleu" }) {
-  const [ouvert, setOuvert] = useState(false);
+function Bloc({ bloc, ton, onPaye }: { bloc: BlocEngagement; ton: "orange" | "bleu"; onPaye?: () => void }) {
+  const payable = PAYABLES.includes(bloc.cle);
+  const [ouvert, setOuvert] = useState(payable);
   const lignes = bloc.lignes ?? [];
   const lien = LIENS[bloc.cle];
   return (
@@ -95,10 +102,13 @@ function Bloc({ bloc, ton }: { bloc: BlocEngagement; ton: "orange" | "bleu" }) {
           {lignes.map((l) => (
             <li key={l.id} className="flex items-center justify-between gap-3 py-2">
               <span className="truncate">
-                {bloc.cle === "ventes_non_soldees" ? <Link href={`/clients/commandes/${l.id}`} className="hover:underline">{l.nom}</Link> : bloc.cle === "fournisseurs" ? <Link href={`/fournisseurs/${l.id}`} className="hover:underline">{l.nom}</Link> : (l.nom ?? "—")}
+                {bloc.cle === "ventes_non_soldees" ? <Link href={`/clients/commandes/${l.id}`} className="hover:underline">{l.nom}</Link> : payable ? <Link href={`/fournisseurs/${l.id}`} className="hover:underline">{l.nom}</Link> : (l.nom ?? "—")}
                 {l.en_retard ? <> <Badge ton="rouge">{l.en_retard} dépôt(s) en retard</Badge></> : null}
               </span>
-              <span className="whitespace-nowrap font-semibold">{fcfa(l.montant)}</span>
+              <span className="flex items-center gap-2">
+                <span className="whitespace-nowrap font-semibold">{fcfa(l.montant)}</span>
+                {payable ? <BoutonPayerFournisseur fournisseurId={Number(l.id)} nom={l.nom} montant={l.montant} onPaye={onPaye} /> : null}
+              </span>
             </li>
           ))}
         </ul>

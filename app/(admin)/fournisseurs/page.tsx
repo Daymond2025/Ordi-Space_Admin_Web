@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
 import { formaterDate, formaterPrix, type FournisseurAdmin, type Pagination } from "@/lib/types";
 import { FournisseursIcon, PlusIcon, SearchIcon } from "@/components/icons";
+import { BoutonPayerFournisseur } from "@/components/BoutonPayerFournisseur";
 import { PageHero } from "@/components/PageHero";
 import { ModaleProvisionnerUtilisateur } from "@/components/ModaleProvisionnerUtilisateur";
 
@@ -111,9 +112,10 @@ export default function FournisseursPage() {
                 <span>{fournisseur.commandes_total_count} commandes</span>
               </div>
               {fournisseur.montant_en_attente > 0 ? (
-                <p className="mt-1 text-xs font-semibold text-orange-600">
-                  {formaterPrix(fournisseur.montant_en_attente)} CFA en attente
-                </p>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-orange-600">{formaterPrix(fournisseur.montant_en_attente)} CFA en attente</p>
+                  <BoutonPayerFournisseur fournisseurId={fournisseur.user_id} nom={fournisseur.nom_entreprise} onPaye={charger} />
+                </div>
               ) : null}
               {fournisseur.derniere_commande_le ? (
                 <p className="text-[11px] text-brand-muted">Dernière commande : {formaterDate(fournisseur.derniere_commande_le)}</p>

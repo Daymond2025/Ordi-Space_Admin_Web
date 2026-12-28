@@ -154,7 +154,7 @@ function Contenu({ droits }: { droits: DroitsStock }) {
                   />
                 ) : null}
                 {d.dettes_fournisseurs !== undefined && d.dettes_fournisseurs !== null ? (
-                  <MiniCarte titre="Dettes fournisseurs dues" valeur={<Montant v={d.dettes_fournisseurs} />} sous="Achats et ventes en dépôt-vente ou sous-traitance" ton={d.dettes_fournisseurs > 0 ? "rouge" : "gris"} />
+                  <MiniCarte titre="Dettes fournisseurs dues" valeur={<Montant v={d.dettes_fournisseurs} />} sous={d.dettes_fournisseurs > 0 ? <span className="font-semibold text-emerald-700">Payer les fournisseurs →</span> : "Achats et ventes en dépôt-vente ou sous-traitance"} ton={d.dettes_fournisseurs > 0 ? "rouge" : "gris"} lien={d.dettes_fournisseurs > 0 ? "/finance/fournisseurs" : undefined} />
                 ) : null}
               </div>
             </div>

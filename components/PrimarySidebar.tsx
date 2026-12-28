@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ecrire, usePreference } from "@/lib/preference";
 import { peutAccederEspace, useAuth } from "@/context/AuthContext";
 import { GROUPES_NAV, NAV_ITEMS, type NavItem } from "@/lib/nav";
 import { ChevronDownIcon, ChevronLeftIcon, SearchIcon, SettingsIcon } from "./icons";
@@ -17,46 +18,6 @@ import { ChevronDownIcon, ChevronLeftIcon, SearchIcon, SettingsIcon } from "./ic
 
 const CLE_REDUITE = "admin.barre.reduite";
 const CLE_GROUPES = "admin.barre.groupes-fermes";
-const abonnes = new Set<() => void>();
-
-function lire<T>(cle: string, defaut: T): T {
-  try {
-    const v = window.localStorage.getItem(cle);
-    return v === null ? defaut : (JSON.parse(v) as T);
-  } catch {
-    return defaut;
-  }
-}
-
-function ecrire(cle: string, valeur: unknown) {
-  try {
-    window.localStorage.setItem(cle, JSON.stringify(valeur));
-  } catch {
-    // Stockage indisponible (navigation privée) : le réglage vaut pour la session.
-  }
-  abonnes.forEach((f) => f());
-}
-
-/** Préférence mémorisée (localStorage), lue sans effet ni décalage d'hydratation. */
-function usePreference<T>(cle: string, defaut: T): [T, (v: T) => void] {
-  const brut = useSyncExternalStore(
-    (f) => {
-      abonnes.add(f);
-      return () => abonnes.delete(f);
-    },
-    () => {
-      try {
-        return window.localStorage.getItem(cle);
-      } catch {
-        return null;
-      }
-    },
-    () => null,
-  );
-  const valeur = brut === null ? defaut : lire<T>(cle, defaut);
-  return [valeur, (v: T) => ecrire(cle, v)];
-}
-
 function sansAccents(texte: string) {
   return texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }

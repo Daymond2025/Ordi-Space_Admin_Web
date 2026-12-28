@@ -431,6 +431,11 @@ export function DashboardGeneral() {
             <div className="group rounded-xl bg-[#F7F9FC] p-3 transition-colors duration-200 hover:bg-blue-50">
               <p className="text-lg font-extrabold text-brand-ink">{donnees ? `${formaterPrix(donnees.finance.fournisseurs_solde_du)} CFA` : "—"}</p>
               <p className="text-xs text-brand-muted">Dû aux fournisseurs</p>
+              {donnees && donnees.finance.fournisseurs_solde_du > 0 ? (
+                <Link href="/finance/fournisseurs" className="mt-1.5 inline-block rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">
+                  Payer
+                </Link>
+              ) : null}
             </div>
             <div className="group rounded-xl bg-[#F7F9FC] p-3 transition-colors duration-200 hover:bg-amber-50">
               <p className="text-lg font-extrabold text-brand-ink">{donnees ? `${formaterPrix(donnees.finance.retraits_en_attente_montant)} CFA` : "—"}</p>

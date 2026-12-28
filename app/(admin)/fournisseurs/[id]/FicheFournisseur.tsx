@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { BoutonPayerFournisseur } from "@/components/BoutonPayerFournisseur";
 import { ModaleSuppressionFournisseur } from "@/components/ModaleSuppressionFournisseur";
 import { useAuth } from "@/context/AuthContext";
 import { ApiRequestError, apiFetch } from "@/lib/api";
@@ -53,7 +54,6 @@ export function FicheFournisseur({ fournisseurId }: { fournisseurId: number }) {
   const [commandes, setCommandes] = useState<CommandeFournisseur[] | null>(null);
   const [portefeuille, setPortefeuille] = useState<PortefeuilleFournisseurAdmin | null>(null);
   const [paiements, setPaiements] = useState<PaiementsGlobalFournisseurAdmin | null>(null);
-  const [referencePaiement, setReferencePaiement] = useState("");
   const [enCours, setEnCours] = useState(false);
   const [erreurChargement, setErreurChargement] = useState<string | null>(null);
   const [erreurCommandes, setErreurCommandes] = useState(false);
@@ -163,21 +163,11 @@ export function FicheFournisseur({ fournisseurId }: { fournisseurId: number }) {
       .catch(() => setErreurPaiements(true));
   }, [token, onglet, paiements, erreurPaiements, fournisseurId]);
 
-  async function payerTout() {
-    if (!token || !referencePaiement.trim() || enCours) return;
-    setEnCours(true);
-    try {
-      await apiFetch(`/fournisseurs/${fournisseurId}/portefeuille/payer-tout`, {
-        method: "POST",
-        token,
-        body: { reference_paiement: referencePaiement.trim() },
-      });
-      setReferencePaiement("");
-      setPortefeuille(null);
-      apiFetch<PortefeuilleFournisseurAdmin>(`/fournisseurs/${fournisseurId}/portefeuille?periode=tout`, { token }).then(setPortefeuille);
-    } finally {
-      setEnCours(false);
-    }
+  // Après un paiement : solde, portefeuille et paiements rechargés.
+  function apresPaiement() {
+    setPortefeuille(null);
+    setPaiements(null);
+    charger();
   }
 
   const fournisseur = detail?.fournisseur;
@@ -192,6 +182,16 @@ export function FicheFournisseur({ fournisseurId }: { fournisseurId: number }) {
         titre={fournisseur?.nom_entreprise ?? "Fournisseur"}
         description={fournisseur?.zone_couverte ?? undefined}
         icone={FournisseursIcon}
+        action={
+          fournisseur && utilisateur?.statut_compte !== "supprime" ? (
+            <BoutonPayerFournisseur
+              fournisseurId={fournisseurId}
+              nom={fournisseur.nom_entreprise}
+              onPaye={apresPaiement}
+              className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-emerald-700 shadow-sm"
+            />
+          ) : undefined
+        }
         stats={
           detail
             ? [
@@ -479,22 +479,13 @@ export function FicheFournisseur({ fournisseurId }: { fournisseurId: number }) {
             </div>
           </div>
 
-          {portefeuille && portefeuille.total_en_attente > 0 ? (
-            <div className="flex items-center gap-3 rounded-2xl border border-brand-line bg-white p-4">
-              <input
-                value={referencePaiement}
-                onChange={(e) => setReferencePaiement(e.target.value)}
-                placeholder="Référence du paiement"
-                className="flex-1 rounded-full border border-brand-line px-4 py-2 text-sm outline-none"
-              />
-              <button
-                type="button"
-                onClick={payerTout}
-                disabled={!referencePaiement.trim() || enCours}
-                className="rounded-full bg-brand-ink px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                {enCours ? "Paiement…" : "Payer tout"}
-              </button>
+          {portefeuille && portefeuille.solde > 0 && fournisseur ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+              <div>
+                <p className="text-sm font-bold text-emerald-800">{formaterPrix(portefeuille.solde)} CFA à lui verser</p>
+                <p className="text-xs text-emerald-700">Le paiement règle aussi ses dettes du stock et passe en sortie d’argent dans la comptabilité.</p>
+              </div>
+              <BoutonPayerFournisseur fournisseurId={fournisseurId} nom={fournisseur.nom_entreprise} onPaye={apresPaiement} libelle="Payer maintenant" />
             </div>
           ) : null}
 
