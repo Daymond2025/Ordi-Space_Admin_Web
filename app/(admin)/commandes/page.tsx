@@ -19,15 +19,15 @@ import { ModaleSuppressionCommande } from "@/components/ModaleSuppressionCommand
 import { PageHero } from "@/components/PageHero";
 
 const ONGLETS: { id: StatutCommandeCentrale | "toutes"; label: string }[] = [
-  { id: "en_attente", label: "À valider" },
-  { id: "validee", label: "Validées" },
+  { id: "en_attente", label: "À confirmer" },
+  { id: "validee", label: "Confirmées" },
   { id: "en_preparation", label: "En préparation" },
   { id: "en_livraison", label: "En livraison" },
   // Suivi du client : commandes à rappeler ou à replanifier (motif et date affichés dans la ligne).
   { id: "reportee", label: "Reportées" },
   { id: "client_injoignable", label: "Injoignables" },
   { id: "numero_incorrect", label: "Numéro incorrect" },
-  { id: "livree", label: "Livrées" },
+  { id: "livree", label: "Livrées et payées" },
   { id: "annulee", label: "Annulées" },
   { id: "toutes", label: "Toutes" },
 ];
@@ -39,11 +39,11 @@ const ORIGINES: { id: "toutes" | "boutique" | "directe"; label: string }[] = [
 ];
 
 const STYLE_STATUT: Record<StatutCommandeCentrale, { classe: string; libelle: string }> = {
-  en_attente: { classe: "bg-amber-50 text-amber-700", libelle: "À valider" },
-  validee: { classe: "bg-sky-50 text-sky-700", libelle: "Validée" },
+  en_attente: { classe: "bg-amber-50 text-amber-700", libelle: "À confirmer" },
+  validee: { classe: "bg-sky-50 text-sky-700", libelle: "Confirmée" },
   en_preparation: { classe: "bg-indigo-50 text-indigo-700", libelle: "En préparation" },
   en_livraison: { classe: "bg-blue-50 text-blue-700", libelle: "En livraison" },
-  livree: { classe: "bg-emerald-50 text-emerald-700", libelle: "Livrée" },
+  livree: { classe: "bg-emerald-50 text-emerald-700", libelle: "Livrée et payée" },
   annulee: { classe: "bg-red-50 text-red-600", libelle: "Annulée" },
   reportee: { classe: "bg-orange-50 text-orange-700", libelle: "Reportée" },
   client_injoignable: { classe: "bg-orange-50 text-orange-700", libelle: "Client injoignable" },
@@ -70,7 +70,7 @@ function echeanceLivraison(c: CommandeCentrale): { date: string | null; pastille
   const l = c.livraison;
   if (!l) return { date: null, pastille: null };
   if (c.statut_commande === "livree") {
-    return { date: l.date_effective ?? l.date_prevue, pastille: { texte: "Livrée", classe: "bg-emerald-50 text-emerald-700" } };
+    return { date: l.date_effective ?? l.date_prevue, pastille: { texte: "Livrée et payée", classe: "bg-emerald-50 text-emerald-700" } };
   }
   if (!l.date_prevue) return { date: null, pastille: null };
   if (c.statut_commande === "annulee") return { date: l.date_prevue, pastille: null };
@@ -174,11 +174,11 @@ export default function CommandesPage() {
     setMessage(null);
     try {
       await apiFetch(`/admin/commandes/${commande.id}/statut`, { method: "PATCH", token, body: { statut_commande: "validee" } });
-      setMessage(`Commande n°${commande.id} validée.`);
+      setMessage(`Commande n°${commande.id} confirmée.`);
       setAConfirmer(null);
       await charger(token);
     } catch (e) {
-      setMessage(e instanceof ApiRequestError ? e.message : "Impossible de valider la commande.");
+      setMessage(e instanceof ApiRequestError ? e.message : "Impossible de confirmer la commande.");
     } finally {
       setEnCours(null);
     }
@@ -204,9 +204,9 @@ export default function CommandesPage() {
           </Link>
         }
         stats={[
-          { valeur: parStatut ? parStatut.en_attente : "—", label: "À valider" },
+          { valeur: parStatut ? parStatut.en_attente : "—", label: "À confirmer" },
           { valeur: parStatut ? parStatut.validee + parStatut.en_preparation + parStatut.en_livraison : "—", label: "En traitement" },
-          { valeur: parStatut ? parStatut.livree : "—", label: "Livrées" },
+          { valeur: parStatut ? parStatut.livree : "—", label: "Livrées et payées" },
           { valeur: stats ? stats.total : "—", label: "Total" },
         ]}
       />
@@ -397,7 +397,7 @@ export default function CommandesPage() {
                               className="ml-auto flex items-center gap-1.5 whitespace-nowrap rounded-full border border-brand-line px-3.5 py-2 text-xs font-semibold text-brand-ink"
                             >
                               <CheckIcon className="h-3.5 w-3.5" />
-                              Valider
+                              Confirmer
                             </button>
                           )
                         ) : (

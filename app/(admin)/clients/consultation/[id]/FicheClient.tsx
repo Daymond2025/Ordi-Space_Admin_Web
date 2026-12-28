@@ -71,10 +71,10 @@ const CATEGORIES_ACTIVITE: OptionFiltre[] = [
 const STATUTS_COMMANDE_FILTRE: OptionFiltre[] = [
   { value: "Tout", label: "Tous les statuts" },
   { value: "en_attente", label: "En attente" },
-  { value: "validee", label: "Validée" },
+  { value: "validee", label: "Confirmée" },
   { value: "en_preparation", label: "En préparation" },
   { value: "en_livraison", label: "En livraison" },
-  { value: "livree", label: "Livrée" },
+  { value: "livree", label: "Livrée et payée" },
   { value: "annulee", label: "Annulée" },
 ];
 

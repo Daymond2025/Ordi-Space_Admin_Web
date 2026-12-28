@@ -137,7 +137,7 @@ export function FicheCoordinateur({ coordinateurId }: { coordinateurId: number }
         description={`Coordinateur depuis ${clientDepuisLibelle(detail.membre_depuis)}`}
         icone={CoordinateursIcon}
         stats={[
-          { valeur: detail.statistiques.commandes_validees, label: "Commandes validées" },
+          { valeur: detail.statistiques.commandes_validees, label: "Commandes confirmées" },
           { valeur: detail.statistiques.produits_valides, label: "Produits validés" },
           { valeur: detail.statistiques.activites, label: "Activités" },
         ]}

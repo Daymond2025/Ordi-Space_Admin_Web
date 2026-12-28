@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ModaleSuppressionFournisseur } from "@/components/ModaleSuppressionFournisseur";
 import { useAuth } from "@/context/AuthContext";
 import { ApiRequestError, apiFetch } from "@/lib/api";
 import {
@@ -65,6 +67,8 @@ export function FicheFournisseur({ fournisseurId }: { fournisseurId: number }) {
     nomEntreprise: "", adresseEntreprise: "", contactPro: "", nomGerant: "", telephoneGerant: "", horairesOuverture: "", zoneCouverte: "",
   });
   const [erreurEdition, setErreurEdition] = useState<string | null>(null);
+  const [suppressionOuverte, setSuppressionOuverte] = useState(false);
+  const router = useRouter();
 
   function charger() {
     if (!token) return;
@@ -137,18 +141,6 @@ export function FicheFournisseur({ fournisseurId }: { fournisseurId: number }) {
     }
   }
 
-  async function supprimer() {
-    if (!token) return;
-    if (!confirm("Supprimer ce compte fournisseur ? Cette action est irréversible — il ne pourra plus jamais se connecter.")) return;
-
-    setEnCours(true);
-    try {
-      await apiFetch(`/admin/utilisateurs/${fournisseurId}/statut`, { method: "PATCH", token, body: { statut_compte: "supprime" } });
-      charger();
-    } finally {
-      setEnCours(false);
-    }
-  }
 
   useEffect(() => {
     if (!token || onglet !== "commandes" || commandes !== null || erreurCommandes) return;
@@ -254,16 +246,26 @@ export function FicheFournisseur({ fournisseurId }: { fournisseurId: number }) {
                   >
                     {utilisateur.statut_compte === "actif" ? "Désactiver" : "Réactiver"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={supprimer}
-                    disabled={enCours}
-                    className="flex h-9 items-center gap-1.5 rounded-full bg-rose-600 px-3.5 text-xs font-semibold text-white disabled:opacity-50"
-                  >
-                    <TrashIcon className="h-3.5 w-3.5" />
-                    Supprimer
-                  </button>
                 </>
+              ) : null}
+              {/* Suppression définitive — aussi pour un ancien compte seulement marqué « supprimé ». */}
+              <button
+                type="button"
+                onClick={() => setSuppressionOuverte(true)}
+                disabled={enCours}
+                className="flex h-9 items-center gap-1.5 rounded-full bg-rose-600 px-3.5 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                <TrashIcon className="h-3.5 w-3.5" />
+                Supprimer définitivement
+              </button>
+              {suppressionOuverte && token && fournisseur ? (
+                <ModaleSuppressionFournisseur
+                  fournisseurId={fournisseurId}
+                  nomEntreprise={fournisseur.nom_entreprise}
+                  token={token}
+                  onSupprime={() => router.replace("/fournisseurs")}
+                  onFermer={() => setSuppressionOuverte(false)}
+                />
               ) : null}
             </div>
           </div>

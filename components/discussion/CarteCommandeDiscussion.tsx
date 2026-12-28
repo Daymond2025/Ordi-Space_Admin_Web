@@ -8,10 +8,10 @@ import { formaterDateHeure, type CommandeCarte } from "@/lib/types";
 
 const LIBELLE_STATUT_FIL: Record<string, string> = {
   en_attente: "En attente",
-  validee: "Validée",
+  validee: "Confirmée",
   en_preparation: "En attente de livraison",
   en_livraison: "Livraison en cours",
-  livree: "Livrée",
+  livree: "Livrée et payée",
   annulee: "Annulée",
   reportee: "Reportée",
   client_injoignable: "Client injoignable",

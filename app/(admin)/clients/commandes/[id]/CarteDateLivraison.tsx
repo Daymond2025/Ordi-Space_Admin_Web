@@ -9,7 +9,7 @@ const TONS: Record<"retard" | "aujourdhui" | "demain" | "avenir" | "livree" | "s
   aujourdhui: { fond: "linear-gradient(120deg, #EA580C 0%, #FB923C 100%)", pastille: "bg-white text-orange-600", libelle: "Aujourd'hui" },
   demain: { fond: "linear-gradient(120deg, #7C3AED 0%, #A78BFA 100%)", pastille: "bg-white text-violet-600", libelle: "Demain" },
   avenir: { fond: "linear-gradient(120deg, #0062FF 0%, #00B2FF 100%)", pastille: "bg-white text-[#0062FF]", libelle: "À venir" },
-  livree: { fond: "linear-gradient(120deg, #059669 0%, #34D399 100%)", pastille: "bg-white text-emerald-600", libelle: "Livrée" },
+  livree: { fond: "linear-gradient(120deg, #059669 0%, #34D399 100%)", pastille: "bg-white text-emerald-600", libelle: "Livrée et payée" },
   sansDate: { fond: "linear-gradient(120deg, #475569 0%, #94A3B8 100%)", pastille: "bg-white text-slate-600", libelle: "À planifier" },
   annulee: { fond: "linear-gradient(120deg, #64748B 0%, #CBD5E1 100%)", pastille: "bg-white text-slate-500", libelle: "Annulée" },
 };

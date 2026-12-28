@@ -37,7 +37,7 @@ type CleTri =
 
 const COLONNES: { cle: CleTri; label: string; aide: string }[] = [
   { cle: "score", label: "Score", aide: "Score /100 : CA 40 %, ventes 25 %, conversion 20 %, fiabilité (peu d'annulations) 15 %" },
-  { cle: "ventes", label: "Ventes", aide: "Commandes validées, en préparation, en livraison ou livrées / commandes envoyées" },
+  { cle: "ventes", label: "Ventes", aide: "Commandes confirmées, en préparation, en livraison ou livrées / commandes envoyées" },
   { cle: "chiffre_affaires", label: "CA", aide: "Chiffre d'affaires des ventes de la période" },
   { cle: "progression", label: "Objectif", aide: "Progression vers l'objectif de la période (le trait marque l'attendu à date)" },
   { cle: "evolution_ca", label: "Évolution", aide: "CA comparé à la période précédente de même durée" },
@@ -570,7 +570,7 @@ export default function PerformanceCommerciauxPage() {
 
           <p className="flex items-center gap-2 text-[11px] text-brand-muted">
             <TrendUpIcon className="h-3.5 w-3.5" />
-            Une vente = commande validée, en préparation, en livraison ou livrée. Score /100 = CA (40 %) + ventes (25 %) comparés au meilleur de l&apos;équipe, conversion (20 %) et fiabilité (15 %).
+            Une vente = commande confirmée, en préparation, en livraison ou livrée. Score /100 = CA (40 %) + ventes (25 %) comparés au meilleur de l&apos;équipe, conversion (20 %) et fiabilité (15 %).
             Les objectifs mensuels sont ramenés à la période (semaine, trimestre, année).
           </p>
         </div>

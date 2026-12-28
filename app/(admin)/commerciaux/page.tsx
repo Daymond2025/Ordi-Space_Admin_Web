@@ -206,8 +206,8 @@ export default function CommerciauxTableauDeBordPage() {
           enfant={
             <RepartitionBarre
               items={[
-                { label: "Validées", valeur: commandes.validees, couleur: "#00BFFF" },
-                { label: "Livrées", valeur: commandes.livrees, couleur: "#10B981" },
+                { label: "Confirmées", valeur: commandes.validees, couleur: "#00BFFF" },
+                { label: "Livrées et payées", valeur: commandes.livrees, couleur: "#10B981" },
                 { label: "Annulées", valeur: commandes.annulees, couleur: "#EF4444" },
               ]}
             />

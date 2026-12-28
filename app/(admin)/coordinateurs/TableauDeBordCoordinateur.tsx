@@ -108,7 +108,7 @@ export function TableauDeBordCoordinateur() {
         icone={CoordinateursIcon}
         stats={[
           { valeur: stats?.commandes_recues ?? "—", label: "Commandes reçues" },
-          { valeur: stats?.commandes_validees ?? "—", label: "Validées" },
+          { valeur: stats?.commandes_validees ?? "—", label: "Confirmées" },
           { valeur: stats?.commandes_en_cours ?? "—", label: "En cours" },
           { valeur: stats ? `${formaterPrix(stats.commission_generee)} CFA` : "—", label: "Commission générée" },
         ]}

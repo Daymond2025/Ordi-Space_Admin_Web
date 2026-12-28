@@ -647,10 +647,10 @@ export type StatutCommande =
 
 export const LIBELLE_STATUT_COMMANDE: Record<StatutCommande, string> = {
   en_attente: "En attente",
-  validee: "Validée",
+  validee: "Confirmée",
   en_preparation: "En préparation",
   en_livraison: "En livraison",
-  livree: "Livrée",
+  livree: "Livrée et payée",
   annulee: "Annulée",
   reportee: "Reportée",
   client_injoignable: "Client injoignable",
@@ -1550,10 +1550,10 @@ export const LIBELLES_GROUPES_RECHERCHE: Record<GroupeRecherche, string> = {
 /** Libellé lisible d'un statut technique (commande, produit, compte). */
 export const LIBELLES_STATUTS: Record<string, string> = {
   en_attente: "En attente",
-  validee: "Validée",
+  validee: "Confirmée",
   en_preparation: "En préparation",
   en_livraison: "En livraison",
-  livree: "Livrée",
+  livree: "Livrée et payée",
   annulee: "Annulée",
   reportee: "Reportée",
   client_injoignable: "Client injoignable",

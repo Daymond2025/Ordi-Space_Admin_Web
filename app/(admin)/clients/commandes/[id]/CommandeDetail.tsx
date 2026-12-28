@@ -96,10 +96,10 @@ const DEGRADE_ETAPE = "linear-gradient(270deg, #00BFFF 0%, #0077FF 100%)";
 
 const ETAPES: { statut: StatutCommande | "confirmation"; label: string; icone: typeof BagIcon }[] = [
   { statut: "en_attente", label: "Commande passée", icone: BagIcon },
-  { statut: "validee", label: "Commande validée", icone: CheckIcon },
+  { statut: "validee", label: "Commande confirmée", icone: CheckIcon },
   { statut: "en_preparation", label: "En préparation", icone: FournisseursIcon },
   { statut: "en_livraison", label: "Livraison en cours", icone: LivreursIcon },
-  { statut: "livree", label: "Commande livrée", icone: HomeIcon },
+  { statut: "livree", label: "Commande livrée et payée", icone: HomeIcon },
 ];
 
 const ORDRE_STATUT: Record<StatutCommande, number> = {
@@ -358,7 +358,7 @@ export function CommandeDetail({ id }: { id: string }) {
             <Info label="Numéro">n°{commande.id}</Info>
             <Info label="Passée le">{formaterDateHeure(commande.date_commande)}</Info>
             <Info label="Transmise à la coordination">{commande.date_transmission ? formaterDateHeure(commande.date_transmission) : null}</Info>
-            <Info label="Validée le">{commande.date_validation ? formaterDateHeure(commande.date_validation) : null}</Info>
+            <Info label="Confirmée le">{commande.date_validation ? formaterDateHeure(commande.date_validation) : null}</Info>
             <Info label="Canal de vente">{commande.canal_vente?.nom_canal}</Info>
           </div>
           <div className="divide-y divide-brand-line">

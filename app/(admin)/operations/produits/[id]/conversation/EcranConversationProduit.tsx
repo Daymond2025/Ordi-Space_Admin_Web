@@ -15,10 +15,10 @@ import { ChevronDownIcon, ChevronLeftIcon, ImagePlaceholderIcon, TicketIcon } fr
 const OPTIONS_FILTRE: { value: string; label: string }[] = [
   { value: "tous", label: "Toutes les commandes" },
   { value: "en_attente", label: "En attente" },
-  { value: "validee", label: "Validées" },
+  { value: "validee", label: "Confirmées" },
   { value: "en_preparation", label: "En attente de livraison" },
   { value: "en_livraison", label: "Livraison en cours" },
-  { value: "livree", label: "Livrées" },
+  { value: "livree", label: "Livrées et payées" },
   { value: "annulee", label: "Annulées" },
 ];
 

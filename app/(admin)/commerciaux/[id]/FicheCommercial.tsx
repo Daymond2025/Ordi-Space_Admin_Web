@@ -25,10 +25,10 @@ const CHAMP = "h-10 rounded-xl border border-brand-line px-3 text-sm";
 
 const LIBELLE_STATUT_COMMANDE: Record<string, string> = {
   en_attente: "En attente",
-  validee: "Validée",
+  validee: "Confirmée",
   en_preparation: "En préparation",
   en_livraison: "En livraison",
-  livree: "Livrée",
+  livree: "Livrée et payée",
   annulee: "Annulée",
   reportee: "Reportée",
   client_injoignable: "Client injoignable",
@@ -170,7 +170,7 @@ export function FicheCommercial({ commercialId }: { commercialId: number }) {
           detail
             ? [
                 { valeur: detail.statistiques.commandes_total, label: "Commandes" },
-                { valeur: detail.statistiques.commandes_validees, label: "Validées" },
+                { valeur: detail.statistiques.commandes_validees, label: "Confirmées" },
                 { valeur: detail.statistiques.commandes_annulees, label: "Annulées" },
                 { valeur: `${formaterPrix(detail.statistiques.commission_totale)} CFA`, label: "Commission" },
               ]

@@ -15,9 +15,9 @@ import { BagIcon, CheckIcon } from "@/components/icons";
 import { PageHero } from "@/components/PageHero";
 
 const ONGLETS: { id: StatutVenteBoutiqueAdmin | "tous"; label: string }[] = [
-  { id: "en_attente", label: "À valider" },
+  { id: "en_attente", label: "À confirmer" },
   { id: "en_cours", label: "En cours" },
-  { id: "livree", label: "Livrées" },
+  { id: "livree", label: "Livrées et payées" },
   { id: "annulee", label: "Annulées" },
   { id: "tous", label: "Toutes" },
 ];
@@ -32,9 +32,9 @@ const SOURCES: { id: SourceVenteBoutiqueAdmin | "toutes"; label: string }[] = [
 const LIBELLE_SOURCE: Record<SourceVenteBoutiqueAdmin, string> = { manuelle: "Manuelle", whatsapp: "Lien", qr: "QR" };
 
 const STYLE_STATUT: Record<StatutVenteBoutiqueAdmin, { classe: string; libelle: string }> = {
-  en_attente: { classe: "bg-amber-50 text-amber-700", libelle: "À valider" },
+  en_attente: { classe: "bg-amber-50 text-amber-700", libelle: "À confirmer" },
   en_cours: { classe: "bg-blue-50 text-blue-700", libelle: "En cours" },
-  livree: { classe: "bg-emerald-50 text-emerald-700", libelle: "Livrée" },
+  livree: { classe: "bg-emerald-50 text-emerald-700", libelle: "Livrée et payée" },
   annulee: { classe: "bg-red-50 text-red-600", libelle: "Annulée" },
 };
 
@@ -89,11 +89,11 @@ export default function CommandesBoutiquePage() {
     setMessage(null);
     try {
       await apiFetch(`/admin/commandes/${commandeId}/statut`, { method: "PATCH", token, body: { statut_commande: "validee" } });
-      setMessage(`Commande n°${commandeId} validée — ${formaterPrix(commission)} F de commission acquis par ${livreur}.`);
+      setMessage(`Commande n°${commandeId} confirmée — ${formaterPrix(commission)} F de commission acquis par ${livreur}.`);
       setAConfirmer(null);
       await charger(token);
     } catch (e) {
-      setMessage(e instanceof ApiRequestError ? e.message : "Impossible de valider la commande.");
+      setMessage(e instanceof ApiRequestError ? e.message : "Impossible de confirmer la commande.");
     } finally {
       setEnCours(null);
     }
@@ -107,10 +107,10 @@ export default function CommandesBoutiquePage() {
     <div className="flex flex-col gap-6">
       <PageHero
         titre="Commandes boutique"
-        description="Ventes apportées par les livreurs — valider une commande leur acquiert la commission."
+        description="Ventes apportées par les livreurs — confirmer une commande leur acquiert la commission."
         icone={BagIcon}
         stats={[
-          { valeur: stats ? `${stats.par_statut.en_attente} · ${formaterPrix(stats.commission_a_valider)} F` : "—", label: "À valider (commission)" },
+          { valeur: stats ? `${stats.par_statut.en_attente} · ${formaterPrix(stats.commission_a_valider)} F` : "—", label: "À confirmer (commission)" },
           { valeur: stats ? `${formaterPrix(stats.commission_acquise)} F` : "—", label: "Commission acquise" },
           { valeur: total, label: "Commandes" },
         ]}
@@ -225,7 +225,7 @@ export default function CommandesBoutiquePage() {
                             className="ml-auto flex items-center gap-1.5 whitespace-nowrap rounded-full border border-brand-line px-3.5 py-2 text-xs font-semibold text-brand-ink"
                           >
                             <CheckIcon className="h-3.5 w-3.5" />
-                            Valider
+                            Confirmer
                           </button>
                         )
                       ) : null}
